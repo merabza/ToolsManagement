@@ -8,8 +8,8 @@
     <PackageVersion Include="ConnectionTools.CToolsFactory" Version="1.0.9811.42396" />
     <PackageVersion Include="DatabaseTools.DbToolsFactory" Version="1.0.9811.42431" />
     <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.6" />
-    <PackageVersion Include="ParametersManagement.LibDatabaseParameters" Version="1.0.9811.42457" />
-    <PackageVersion Include="ParametersManagement.LibFileParameters" Version="1.0.9811.42457" />
+    <PackageVersion Include="ParametersManagement.LibDatabaseParameters" Version="1.0.9818.30580" />
+    <PackageVersion Include="ParametersManagement.LibFileParameters" Version="1.0.9818.30580" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <PackageVersion Include="OneOf" Version="3.0.271" />
@@ -29,8 +29,8 @@
     <PackageVersion Include="SystemTools.BackgroundTasks" Version="1.0.9811.42356" />
     <PackageVersion Include="SystemTools.SharedKernel" Version="1.0.9811.42356" />
     <PackageVersion Include="SystemTools.SystemToolsShared" Version="1.0.9811.42356" />
-    <PackageVersion Include="WebAgentContracts.WebAgentDatabasesApiContracts" Version="1.0.9811.42504" />
-    <PackageVersion Include="WebAgentContracts.WebAgentProjectsApiContracts" Version="1.0.9811.42504" />
+    <PackageVersion Include="WebAgentContracts.WebAgentDatabasesApiContracts" Version="1.0.9818.30636" />
+    <PackageVersion Include="WebAgentContracts.WebAgentProjectsApiContracts" Version="1.0.9818.30636" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
   </ItemGroup>
