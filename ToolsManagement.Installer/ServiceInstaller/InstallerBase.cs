@@ -246,8 +246,7 @@ public /*open*/ abstract class InstallerBase : MessageLogger
     public async ValueTask<Result<string>> RunUpdateService(string archiveFileName, string projectName,
         string environmentName, FileNameAndTextContent? appSettingsFile, string serviceUserName, string filesUserName,
         string filesUsersGroupName, string installWorkFolder, string installFolder, string? serviceDescriptionSignature,
-        string? projectDescription, IReadOnlyCollection<int> portsToOpen,
-        CancellationToken cancellationToken = default)
+        string? projectDescription, IReadOnlyCollection<int> portsToOpen, CancellationToken cancellationToken = default)
     {
         //დავადგინოთ არსებობს თუ არა {_workFolder} სახელით ქვეფოლდერი სამუშაო ფოლდერში
         //და თუ არ არსებობს, შევქმნათ
@@ -481,8 +480,8 @@ public /*open*/ abstract class InstallerBase : MessageLogger
             Result openPortResult = await OpenPort(serviceEnvName, port, cancellationToken);
             if (openPortResult.IsFailure)
             {
-                return await LogErrorAndSendMessageFromError(
-                    InstallerErrors.PortCanNotBeOpened(port, serviceEnvName), cancellationToken);
+                return await LogErrorAndSendMessageFromError(InstallerErrors.PortCanNotBeOpened(port, serviceEnvName),
+                    cancellationToken);
             }
         }
 

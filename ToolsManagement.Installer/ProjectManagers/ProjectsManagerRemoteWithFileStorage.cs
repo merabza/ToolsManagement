@@ -35,8 +35,7 @@ public sealed class ProjectsManagerRemoteWithFileStorage : IIProjectsManagerWith
     public ValueTask<Result<string>> InstallService(string projectName, string environmentName, string serviceUserName,
         string appSettingsFileName, string programArchiveDateMask, string programArchiveExtension,
         string parametersFileDateMask, string parametersFileExtension, string? serviceDescriptionSignature,
-        string? projectDescription, IReadOnlyCollection<int> portsToOpen,
-        CancellationToken cancellationToken = default)
+        string? projectDescription, IReadOnlyCollection<int> portsToOpen, CancellationToken cancellationToken = default)
     {
         return _projectsApiClient.InstallService(projectName, environmentName, serviceUserName, appSettingsFileName,
             programArchiveDateMask, programArchiveExtension, parametersFileDateMask, parametersFileExtension,
