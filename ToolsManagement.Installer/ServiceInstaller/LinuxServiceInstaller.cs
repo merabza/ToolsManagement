@@ -412,6 +412,49 @@ public sealed class LinuxServiceInstaller : InstallerBase
         return await LogErrorAndSendMessageFromError(InstallerErrors.FileIsNotExists(filePath), cancellationToken);
     }
 
+    //პარამეტრების ფაილი (mode 600) გადაეცემა სერვისის მომხმარებელს, ანუ იმას, ვინც systemd unit-ის User=-შია.
+    //პარამეტრების განახლებისას მომხმარებელი არ გადმოეცემა და unit ფაილიდან იკითხება; თუ იქ User= არ არის,
+    //მფლობელი არ იცვლება (ასეთი სერვისი root-ით მუშაობს, root კი ფაილს ისედაც კითხულობს)
+    protected override async ValueTask<Result> ChangeSettingsFileOwnerToServiceUser(string filePath,
+        string serviceEnvName, string? serviceUserName, CancellationToken cancellationToken = default)
+    {
+        string? userName = serviceUserName;
+        string serviceConfigFileName = GetServiceConfigFileName(serviceEnvName);
+        if (string.IsNullOrWhiteSpace(userName) && File.Exists(serviceConfigFileName))
+        {
+            userName = GetServiceUserName(await File.ReadAllTextAsync(serviceConfigFileName, cancellationToken));
+        }
+
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            await LogWarningAndSendMessage("Service {0} user is unknown. settings file owner not changed",
+                serviceEnvName, cancellationToken);
+            return Result.Success();
+        }
+
+        await LogInfoAndSendMessage("Change owner of settings file {0} to service user {1}", filePath, userName,
+            cancellationToken);
+        //-h: თუ ფაილი symlink-ით შეიცვალა, შეიცვლება თვითონ symlink-ის მფლობელი და არა იმ ფაილისა, რომელზეც ის მიუთითებს
+        return StShared.RunProcess(UseConsole, _logger, "chown", $"-h {userName} \"{filePath}\"");
+    }
+
+    //systemd unit-ის ტექსტიდან User=-ის მნიშვნელობა; systemd-ის მსგავსად მოქმედებს ბოლო ჩანაწერი
+    internal static string? GetServiceUserName(string serviceFileText)
+    {
+        const string userKey = "User=";
+        string? userName = null;
+        foreach (string line in serviceFileText.Split('\n'))
+        {
+            string trimmedLine = line.Trim();
+            if (trimmedLine.StartsWith(userKey, StringComparison.Ordinal))
+            {
+                userName = trimmedLine[userKey.Length..].Trim();
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(userName) ? null : userName;
+    }
+
     protected override async ValueTask<Result> ChangeFolderOwner(string folderPath, string filesUserName,
         string filesUsersGroupName, CancellationToken cancellationToken = default)
     {

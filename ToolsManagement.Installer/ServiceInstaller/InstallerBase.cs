@@ -69,6 +69,16 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         return ValueTask.FromResult(Result.Success());
     }
 
+    //პარამეტრების ფაილის გადაცემა სერვისის მომხმარებლისთვის. Linux-ზე ფაილი mode 600-ით იქმნება, ამიტომ სერვისი
+    //მას მხოლოდ მაშინ წაიკითხავს, თუ მისი მფლობელია. serviceUserName null ნიშნავს, რომ მომხმარებელი არ გადმოეცა
+    //(პარამეტრების განახლება) და ის დარეგისტრირებული სერვისიდან უნდა დადგინდეს.
+    //ნაგულისხმევად არაფერს აკეთებს: Windows-ზე ფაილის უფლებები არ იცვლება.
+    protected virtual ValueTask<Result> ChangeSettingsFileOwnerToServiceUser(string filePath, string serviceEnvName,
+        string? serviceUserName, CancellationToken cancellationToken = default)
+    {
+        return ValueTask.FromResult(Result.Success());
+    }
+
     private static string GetServiceEnvName(string projectName, string environmentName)
     {
         return $"{projectName}{environmentName}";
@@ -197,12 +207,21 @@ public /*open*/ abstract class InstallerBase : MessageLogger
                 cancellationToken).ConfigureAwait(false);
         }
 
-        //შეიქმნას პარამეტრების ფაილი არსებულ ინფორმაციაზე დაყრდნობით
-        await File.WriteAllTextAsync(appSettingsFileFullPath, appSettingsFileBody, cancellationToken);
+        //შეიქმნას პარამეტრების ფაილი არსებულ ინფორმაციაზე დაყრდნობით (Linux-ზე მისი წაკითხვა მხოლოდ მფლობელს შეუძლია)
+        OwnerOnlyTextFile.Write(appSettingsFileFullPath, appSettingsFileBody);
         //შეიცვალოს პარამეტრების ფაილზე უფლებები საჭიროების მიხედვით.
         Result changeOneFileOwnerResult = await ChangeOneFileOwner(appSettingsFileFullPath, filesUserName,
             filesUsersGroupName, cancellationToken);
         if (changeOneFileOwnerResult.IsFailure)
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.FileOwnerCanNotBeChanged(appSettingsFileFullPath), cancellationToken);
+        }
+
+        //პარამეტრების ფაილი გადავცეთ სერვისის მომხმარებელს; განახლების მოთხოვნაში ის არ მოდის, ამიტომ null
+        Result changeSettingsFileOwnerResult = await ChangeSettingsFileOwnerToServiceUser(appSettingsFileFullPath,
+            serviceEnvName, null, cancellationToken);
+        if (changeSettingsFileOwnerResult.IsFailure)
         {
             return await LogErrorAndSendMessageFromError(
                 InstallerErrors.FileOwnerCanNotBeChanged(appSettingsFileFullPath), cancellationToken);
@@ -423,6 +442,19 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         {
             return await LogErrorAndSendMessageFromError(
                 InstallerErrors.FolderOwnerCanNotBeChanged(projectInstallFullPathWithEnv), cancellationToken);
+        }
+
+        //ფოლდერის მფლობელის შეცვლის შემდეგ პარამეტრების ფაილი გადავცეთ სერვისის მომხმარებელს
+        if (appSettingsFile is not null)
+        {
+            string appSettingsFileFullPath = appSettingsFile.AppSettingsFileFullPath(projectInstallFullPathWithEnv);
+            Result changeSettingsFileOwnerResult = await ChangeSettingsFileOwnerToServiceUser(appSettingsFileFullPath,
+                serviceEnvName, serviceUserName, cancellationToken);
+            if (changeSettingsFileOwnerResult.IsFailure)
+            {
+                return await LogErrorAndSendMessageFromError(
+                    InstallerErrors.FileOwnerCanNotBeChanged(appSettingsFileFullPath), cancellationToken);
+            }
         }
 
         //თუ სერვისი უკვე დარეგისტრირებულია, შევამოწმოთ სწორად არის თუ არა დარეგისტრირებული.

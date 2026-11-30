@@ -21,4 +21,8 @@
         <ProjectReference Include="..\ToolsManagement.FileManagersMain\ToolsManagement.FileManagersMain.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="ToolsManagement.Installer.Tests" />
+    </ItemGroup>
+
 </Project>

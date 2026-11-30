@@ -1,0 +1,68 @@
+using ToolsManagement.Installer.ServiceInstaller;
+using Xunit;
+
+namespace ToolsManagement.Installer.Tests.ServiceInstaller;
+
+public sealed class LinuxServiceInstallerTests
+{
+    //ისეთივე unit, როგორსაც LinuxServiceInstaller სერვისის რეგისტრაციისას წერს
+    private const string GeneratedServiceFileText = """
+                                                    [Unit]
+                                                    Description=TestAppTest service
+
+                                                    [Service]
+                                                    WorkingDirectory=/var/dotnet/TestApp/Test
+                                                    ExecStart=/usr/bin/dotnet /var/dotnet/TestApp/Test/TestApp.dll
+                                                    Restart=always
+                                                    # Restart service after 10 seconds if the dotnet service crashes:
+                                                    RestartSec=10
+                                                    KillSignal=SIGINT
+                                                    SyslogIdentifier=TestAppTest
+                                                    User=merab
+                                                    Environment=ASPNETCORE_ENVIRONMENT=Production
+                                                    Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
+
+                                                    [Install]
+                                                    WantedBy=multi-user.target
+
+                                                    """;
+
+    [Fact]
+    public void GetServiceUserName_GeneratedServiceFile_ReturnsItsUser()
+    {
+        // Act
+        string? userName = LinuxServiceInstaller.GetServiceUserName(GeneratedServiceFileText);
+
+        // Assert
+        Assert.Equal("merab", userName);
+    }
+
+    [Theory]
+    [InlineData("[Service]\r\nUser=root\r\nGroup=adm\r\n", "root")]
+    [InlineData("[Service]\n    User= svc \n", "svc")]
+    //systemd-ის მსგავსად მოქმედებს ბოლო ჩანაწერი
+    [InlineData("[Service]\nUser=first\nUser=second\n", "second")]
+    public void GetServiceUserName_ServiceFileWithUser_ReturnsUser(string serviceFileText, string expectedUserName)
+    {
+        // Act
+        string? userName = LinuxServiceInstaller.GetServiceUserName(serviceFileText);
+
+        // Assert
+        Assert.Equal(expectedUserName, userName);
+    }
+
+    [Theory]
+    [InlineData("[Service]\nExecStart=/usr/bin/dotnet /var/dotnet/TestApp/Test/TestApp.dll\n")]
+    [InlineData("[Service]\nUser=\n")]
+    [InlineData("[Service]\n#User=merab\n")]
+    //ცარიელი ბოლო ჩანაწერი systemd-ში მომხმარებელს აუქმებს
+    [InlineData("[Service]\nUser=merab\nUser=\n")]
+    public void GetServiceUserName_ServiceFileWithoutUser_ReturnsNull(string serviceFileText)
+    {
+        // Act
+        string? userName = LinuxServiceInstaller.GetServiceUserName(serviceFileText);
+
+        // Assert
+        Assert.Null(userName);
+    }
+}

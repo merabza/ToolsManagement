@@ -14,13 +14,14 @@ public sealed class FileNameAndTextContent
         _textContent = textContent;
     }
 
-    private string AppSettingsFileFullPath(string fullPath)
+    public string AppSettingsFileFullPath(string fullPath)
     {
         return Path.Combine(fullPath, _fileName);
     }
 
     public void WriteAllTextToPath(string fullPath)
     {
-        File.WriteAllText(AppSettingsFileFullPath(fullPath), _textContent);
+        //პარამეტრების ფაილი საიდუმლოებებს შეიცავს, ამიტომ Linux-ზე მისი წაკითხვა მხოლოდ მფლობელს შეუძლია
+        OwnerOnlyTextFile.Write(AppSettingsFileFullPath(fullPath), _textContent);
     }
 }
