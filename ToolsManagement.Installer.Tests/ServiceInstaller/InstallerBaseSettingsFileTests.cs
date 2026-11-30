@@ -8,7 +8,8 @@ using Xunit;
 
 namespace ToolsManagement.Installer.Tests.ServiceInstaller;
 
-//პარამეტრების ფაილის ჩაწერა ინსტალაციის ორივე გზაზე: ფაილი მხოლოდ მფლობელისთვისაა (Linux-ზე 600) და
+//პარამეტრების ფაილის ჩაწერა ინსტალაციის ორივე გზაზე: ფაილი მხოლოდ მფლობელისთვისაა (Linux-ზე 600, Windows-ზე მხოლოდ
+//SYSTEM-ისა და Administrators-ისთვის) და
 //ფოლდერის/ფაილის მფლობელის შეცვლის შემდეგ სერვისის მომხმარებელს გადაეცემა
 public sealed class InstallerBaseSettingsFileTests : IDisposable
 {
@@ -41,7 +42,8 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
     }
 
     //მომხმარებელი განახლების მოთხოვნაში არ მოდის: მფლობელს ერთი ნაბიჯი ცვლის, რომელიც Linux-ზე მას დარეგისტრირებული
-    //სერვისიდან ადგენს, ნაგულისხმევად (Windows) კი ფაილს, როგორც ადრე, ფაილების მომხმარებელს აძლევს
+    //სერვისიდან ადგენს, ნაგულისხმევად (Windows) კი ფაილს აღარავის აძლევს: ის შექმნისთანავე მხოლოდ SYSTEM-ისა და
+    //Administrators-ისაა
     [Fact]
     public async Task RunUpdateSettings_WritesOwnerOnlyFileAndChangesItsOwnerBeforeStartingService()
     {
@@ -57,11 +59,12 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
 
         // Assert
         Assert.True(result.IsSuccess);
+        OwnerOnlyFile.AssertIsOwnerOnly(_appSettingsFileFullPath);
+        OwnerOnlyFile.AllowCurrentUserToRead(_appSettingsFileFullPath);
         Assert.Equal(newAppSettings, await File.ReadAllTextAsync(_appSettingsFileFullPath));
-        UnixFileModeAssert.OwnerOnlyOnUnix(_appSettingsFileFullPath);
         Assert.Equal([
             "StopService", $"ChangeUpdatedSettingsFileOwner {_appSettingsFileFullPath} {ServiceEnvName}",
-            $"ChangeOneFileOwner {_appSettingsFileFullPath} merab:merab", "StartService"
+            "StartService"
         ], installer.Calls);
     }
 
@@ -99,8 +102,9 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
 
         // Assert
         Assert.True(result.IsSuccess);
+        OwnerOnlyFile.AssertIsOwnerOnly(_appSettingsFileFullPath);
+        OwnerOnlyFile.AllowCurrentUserToRead(_appSettingsFileFullPath);
         Assert.Equal(newAppSettings, await File.ReadAllTextAsync(_appSettingsFileFullPath));
-        UnixFileModeAssert.OwnerOnlyOnUnix(_appSettingsFileFullPath);
         Assert.Equal([
             $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} svcuser merab",
             $"ChangeServiceFolderOwner {_projectInstallFullPathWithEnv} svcuser",

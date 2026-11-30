@@ -71,23 +71,24 @@ public /*open*/ abstract class InstallerBase : MessageLogger
 
     //პარამეტრების ფაილის გადაცემა სერვისის მომხმარებლისთვის. Linux-ზე ფაილი mode 600-ით იქმნება, ამიტომ სერვისი
     //მას მხოლოდ მაშინ წაიკითხავს, თუ მისი მფლობელია.
-    //ნაგულისხმევად არაფერს აკეთებს: Windows-ზე ფაილის უფლებები არ იცვლება.
+    //ნაგულისხმევად არაფერს აკეთებს: Windows-ზე ფაილი შექმნისთანავე მხოლოდ SYSTEM-ისა (სერვისი) და Administrators-ისაა.
     protected virtual ValueTask<Result> ChangeSettingsFileOwnerToServiceUser(string filePath, string serviceUserName,
         CancellationToken cancellationToken = default)
     {
         return ValueTask.FromResult(Result.Success());
     }
 
-    //პარამეტრების განახლებისას ფაილის მფლობელის შეცვლა. ნაგულისხმევად ფაილს ფაილების მომხმარებელი იღებს, როგორც ადრე
-    //(Windows). Linux-ზე ფაილი სერვისის მომხმარებელს გადაეცემა, რომელიც დარეგისტრირებული სერვისიდან დგინდება
+    //პარამეტრების განახლებისას ფაილის მფლობელის შეცვლა. ნაგულისხმევად არაფერს აკეთებს: Windows-ზე ფაილი
+    //შექმნისთანავე მხოლოდ SYSTEM-ისა (სერვისი) და Administrators-ისაა. Linux-ზე ფაილი სერვისის მომხმარებელს
+    //გადაეცემა, რომელიც დარეგისტრირებული სერვისიდან დგინდება
     protected virtual ValueTask<Result> ChangeUpdatedSettingsFileOwner(string filePath, string serviceEnvName,
         string? filesUserName, string? filesUsersGroupName, CancellationToken cancellationToken = default)
     {
-        return ChangeOneFileOwner(filePath, filesUserName, filesUsersGroupName, cancellationToken);
+        return ValueTask.FromResult(Result.Success());
     }
 
-    //ინსტალირებული სერვისის ფოლდერის მფლობელის შეცვლა. ნაგულისხმევად ფოლდერს ფაილების მომხმარებელი იღებს, როგორც ადრე
-    //(Windows). Linux-ზე ფაილების მომხმარებელი მას მხოლოდ მაშინ იღებს, როცა სერვისიც მისით მუშაობს
+    //ინსტალირებული სერვისის ფოლდერის მფლობელის შეცვლა. ნაგულისხმევად ფოლდერს ფაილების მომხმარებელი იღებს. Linux-ზე
+    //ის მას მხოლოდ მაშინ იღებს, როცა სერვისიც მისით მუშაობს, Windows-ზე კი არასდროს (სერვისი LocalSystem-ით მუშაობს)
     protected virtual ValueTask<Result> ChangeServiceFolderOwner(string folderPath, string serviceUserName,
         string filesUserName, string filesUsersGroupName, CancellationToken cancellationToken = default)
     {
@@ -239,7 +240,8 @@ public /*open*/ abstract class InstallerBase : MessageLogger
                 cancellationToken).ConfigureAwait(false);
         }
 
-        //შეიქმნას პარამეტრების ფაილი არსებულ ინფორმაციაზე დაყრდნობით (Linux-ზე მისი წაკითხვა მხოლოდ მფლობელს შეუძლია)
+        //შეიქმნას პარამეტრების ფაილი არსებულ ინფორმაციაზე დაყრდნობით (მისი წაკითხვა Linux-ზე მხოლოდ მფლობელს შეუძლია,
+        //Windows-ზე კი მხოლოდ SYSTEM-სა და Administrators-ს)
         OwnerOnlyTextFile.Write(appSettingsFileFullPath, appSettingsFileBody);
         //შეიცვალოს პარამეტრების ფაილის მფლობელი. Linux-ზე ის სერვისის მომხმარებელს გადაეცემა, რომელიც განახლების
         //მოთხოვნაში არ მოდის და დარეგისტრირებული სერვისიდან დგინდება

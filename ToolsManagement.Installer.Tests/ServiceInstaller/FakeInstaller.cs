@@ -68,7 +68,7 @@ internal sealed class FakeInstaller : InstallerBase
             $"{installWorkFolder} {projectInstallFolder} {serviceUserName} {filesUserName}"));
     }
 
-    //ჩანაწერის შემდეგ საბაზო მეთოდიც სრულდება, რომ ტესტებმა ნაგულისხმევი (Windows-ის) ქცევაც შეამოწმონ
+    //ჩანაწერის შემდეგ საბაზო მეთოდიც სრულდება, რომ ტესტებმა ნაგულისხმევი ქცევაც შეამოწმონ
     protected override async ValueTask<Result> ChangeServiceFolderOwner(string folderPath, string serviceUserName,
         string filesUserName, string filesUsersGroupName, CancellationToken cancellationToken = default)
     {

@@ -21,7 +21,8 @@ public sealed class FileNameAndTextContent
 
     public void WriteAllTextToPath(string fullPath)
     {
-        //პარამეტრების ფაილი საიდუმლოებებს შეიცავს, ამიტომ Linux-ზე მისი წაკითხვა მხოლოდ მფლობელს შეუძლია
+        //პარამეტრების ფაილი საიდუმლოებებს შეიცავს, ამიტომ მისი წაკითხვა Linux-ზე მხოლოდ მფლობელს შეუძლია, Windows-ზე
+        //კი მხოლოდ SYSTEM-სა და Administrators-ს
         OwnerOnlyTextFile.Write(AppSettingsFileFullPath(fullPath), _textContent);
     }
 }

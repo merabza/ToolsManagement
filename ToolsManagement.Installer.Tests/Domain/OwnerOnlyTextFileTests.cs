@@ -32,9 +32,11 @@ public sealed class OwnerOnlyTextFileTests : IDisposable
         OwnerOnlyTextFile.Write(_filePath, content);
 
         // Assert
+        OwnerOnlyFile.AllowCurrentUserToRead(_filePath);
         Assert.Equal(Encoding.UTF8.GetBytes(content), File.ReadAllBytes(_filePath));
     }
 
+    //Windows-ზე მფლობელის მაგივრად ფაილს მხოლოდ SYSTEM და Administrators კითხულობენ
     [Fact]
     public void Write_NewFile_OnlyOwnerCanReadIt()
     {
@@ -42,7 +44,7 @@ public sealed class OwnerOnlyTextFileTests : IDisposable
         OwnerOnlyTextFile.Write(_filePath, "{}");
 
         // Assert
-        UnixFileModeAssert.OwnerOnlyOnUnix(_filePath);
+        OwnerOnlyFile.AssertIsOwnerOnly(_filePath);
     }
 
     //არქივიდან ამოღებული ფაილი ყველასთვის წაკითხვადია და ახალზე გრძელია: ის მთლიანად უნდა ჩანაცვლდეს
@@ -61,7 +63,8 @@ public sealed class OwnerOnlyTextFileTests : IDisposable
         OwnerOnlyTextFile.Write(_filePath, """{"New":1}""");
 
         // Assert
+        OwnerOnlyFile.AssertIsOwnerOnly(_filePath);
+        OwnerOnlyFile.AllowCurrentUserToRead(_filePath);
         Assert.Equal("""{"New":1}""", File.ReadAllText(_filePath));
-        UnixFileModeAssert.OwnerOnlyOnUnix(_filePath);
     }
 }

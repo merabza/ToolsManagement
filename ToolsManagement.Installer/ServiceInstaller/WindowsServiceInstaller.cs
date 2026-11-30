@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Management.Automation;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using System.ServiceProcess;
 using System.Threading;
 using System.Threading.Tasks;
@@ -177,6 +175,7 @@ public sealed class WindowsServiceInstaller : InstallerBase
         return Result.Success();
     }
 
+    //ფაილების მომხმარებელი ფაილზე წაკითხვის, ჩაწერისა და გაშვების უფლებას იღებს
     protected override async ValueTask<Result> ChangeOneFileOwner(string filePath, string? filesUserName,
         string? filesUsersGroupName, CancellationToken cancellationToken = default)
     {
@@ -190,28 +189,20 @@ public sealed class WindowsServiceInstaller : InstallerBase
             return await LogErrorAndSendMessageFromError(InstallerErrors.FileIsNotExists(filePath), cancellationToken);
         }
 
-        string userName = "NT AUTHORITY\\LOCAL SERVICE";
-        if (!string.IsNullOrWhiteSpace(filesUserName))
+        if (string.IsNullOrWhiteSpace(filesUserName))
         {
-            userName = filesUserName;
+            await LogWarningAndSendMessage("user name is empty. rights not changed", cancellationToken);
+            return Result.Success();
         }
 
-        var file = new FileInfo(filePath);
 #pragma warning disable CA1416 // Validate platform compatibility
-
-        FileSecurity dac = file.GetAccessControl();
-        IdentityReference ir = new NTAccount(userName);
-        var fsaRule = new FileSystemAccessRule(ir,
-            FileSystemRights.Read & FileSystemRights.Write & FileSystemRights.ReadAndExecute,
-            InheritanceFlags.ContainerInherit & InheritanceFlags.ObjectInherit, PropagationFlags.None,
-            AccessControlType.Allow);
-        dac.SetAccessRule(fsaRule);
-        file.SetAccessControl(dac);
-
+        WindowsServiceFilesProtection.GrantFilesUserAccessToFile(filePath, filesUserName);
 #pragma warning restore CA1416 // Validate platform compatibility
         return Result.Success();
     }
 
+    //ფაილების მომხმარებელი ფოლდერსა და მის შიგთავსზე წაკითხვის, ჩაწერისა და გაშვების უფლებას იღებს. ასე ხდება იმ
+    //პროგრამის ფოლდერზე, რომელიც სერვისი არ არის; სერვისის ფოლდერი იხ. ChangeServiceFolderOwner-ში
     protected override async ValueTask<Result> ChangeFolderOwner(string folderPath, string filesUserName,
         string filesUsersGroupName, CancellationToken cancellationToken = default)
     {
@@ -226,24 +217,28 @@ public sealed class WindowsServiceInstaller : InstallerBase
                 cancellationToken);
         }
 
-        string userName = "NT AUTHORITY\\LOCAL SERVICE";
-        if (!string.IsNullOrWhiteSpace(filesUserName))
+        if (string.IsNullOrWhiteSpace(filesUserName))
         {
-            userName = filesUserName;
+            await LogWarningAndSendMessage("user name is empty. rights not changed", cancellationToken);
+            return Result.Success();
         }
 
-        var installFolder = new DirectoryInfo(folderPath);
 #pragma warning disable CA1416 // Validate platform compatibility
+        WindowsServiceFilesProtection.GrantFilesUserAccessToFolder(folderPath, filesUserName);
+#pragma warning restore CA1416 // Validate platform compatibility
+        return Result.Success();
+    }
 
-        DirectorySecurity dac = installFolder.GetAccessControl();
-        IdentityReference ir = new NTAccount(userName);
-        var fsaRule = new FileSystemAccessRule(ir,
-            FileSystemRights.Read & FileSystemRights.Write & FileSystemRights.ReadAndExecute,
-            InheritanceFlags.ContainerInherit & InheritanceFlags.ObjectInherit, PropagationFlags.None,
-            AccessControlType.Allow);
-        dac.SetAccessRule(fsaRule);
-        installFolder.SetAccessControl(dac);
-
+    //Windows-ის სერვისი LocalSystem-ით მუშაობს და არასდროს ფაილების მომხმარებლით. ამიტომ, Linux-ის root-ის სერვისის
+    //მსგავსად, ფაილების მომხმარებელი სერვისის ფოლდერზე არაფერს იღებს: ფოლდერს მხოლოდ საინსტალაციო ფოლდერიდან
+    //მემკვიდრეობით მიღებული უფლებები აქვს
+    protected override async ValueTask<Result> ChangeServiceFolderOwner(string folderPath, string serviceUserName,
+        string filesUserName, string filesUsersGroupName, CancellationToken cancellationToken = default)
+    {
+        await LogInfoAndSendMessage("Service runs as LocalSystem, so files user {0} gets no rights on folder {1}",
+            filesUserName, folderPath, cancellationToken);
+#pragma warning disable CA1416 // Validate platform compatibility
+        WindowsServiceFilesProtection.InheritRightsFromParentFolder(folderPath);
 #pragma warning restore CA1416 // Validate platform compatibility
         return Result.Success();
     }
