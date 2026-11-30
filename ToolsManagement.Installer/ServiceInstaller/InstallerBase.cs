@@ -70,11 +70,35 @@ public /*open*/ abstract class InstallerBase : MessageLogger
     }
 
     //პარამეტრების ფაილის გადაცემა სერვისის მომხმარებლისთვის. Linux-ზე ფაილი mode 600-ით იქმნება, ამიტომ სერვისი
-    //მას მხოლოდ მაშინ წაიკითხავს, თუ მისი მფლობელია. serviceUserName null ნიშნავს, რომ მომხმარებელი არ გადმოეცა
-    //(პარამეტრების განახლება) და ის დარეგისტრირებული სერვისიდან უნდა დადგინდეს.
+    //მას მხოლოდ მაშინ წაიკითხავს, თუ მისი მფლობელია.
     //ნაგულისხმევად არაფერს აკეთებს: Windows-ზე ფაილის უფლებები არ იცვლება.
-    protected virtual ValueTask<Result> ChangeSettingsFileOwnerToServiceUser(string filePath, string serviceEnvName,
-        string? serviceUserName, CancellationToken cancellationToken = default)
+    protected virtual ValueTask<Result> ChangeSettingsFileOwnerToServiceUser(string filePath, string serviceUserName,
+        CancellationToken cancellationToken = default)
+    {
+        return ValueTask.FromResult(Result.Success());
+    }
+
+    //პარამეტრების განახლებისას ფაილის მფლობელის შეცვლა. ნაგულისხმევად ფაილს ფაილების მომხმარებელი იღებს, როგორც ადრე
+    //(Windows). Linux-ზე ფაილი სერვისის მომხმარებელს გადაეცემა, რომელიც დარეგისტრირებული სერვისიდან დგინდება
+    protected virtual ValueTask<Result> ChangeUpdatedSettingsFileOwner(string filePath, string serviceEnvName,
+        string? filesUserName, string? filesUsersGroupName, CancellationToken cancellationToken = default)
+    {
+        return ChangeOneFileOwner(filePath, filesUserName, filesUsersGroupName, cancellationToken);
+    }
+
+    //ინსტალირებული სერვისის ფოლდერის მფლობელის შეცვლა. ნაგულისხმევად ფოლდერს ფაილების მომხმარებელი იღებს, როგორც ადრე
+    //(Windows). Linux-ზე ფაილების მომხმარებელი მას მხოლოდ მაშინ იღებს, როცა სერვისიც მისით მუშაობს
+    protected virtual ValueTask<Result> ChangeServiceFolderOwner(string folderPath, string serviceUserName,
+        string filesUserName, string filesUsersGroupName, CancellationToken cancellationToken = default)
+    {
+        return ChangeFolderOwner(folderPath, filesUserName, filesUsersGroupName, cancellationToken);
+    }
+
+    //სერვისის ინსტალაციის დაწყებამდე: თუ სერვისი ფაილების მომხმარებლით არ მუშაობს (მაგ. root-ით), სამუშაო და პროექტის
+    //ფოლდერები ფაილების მომხმარებელმა ვერ უნდა შეცვალოს. ნაგულისხმევად არაფერს ამოწმებს (Windows)
+    protected virtual ValueTask<Result> CheckServiceFoldersAreProtected(string installWorkFolder,
+        string projectInstallFolder, string serviceUserName, string filesUserName,
+        CancellationToken cancellationToken = default)
     {
         return ValueTask.FromResult(Result.Success());
     }
@@ -209,18 +233,10 @@ public /*open*/ abstract class InstallerBase : MessageLogger
 
         //შეიქმნას პარამეტრების ფაილი არსებულ ინფორმაციაზე დაყრდნობით (Linux-ზე მისი წაკითხვა მხოლოდ მფლობელს შეუძლია)
         OwnerOnlyTextFile.Write(appSettingsFileFullPath, appSettingsFileBody);
-        //შეიცვალოს პარამეტრების ფაილზე უფლებები საჭიროების მიხედვით.
-        Result changeOneFileOwnerResult = await ChangeOneFileOwner(appSettingsFileFullPath, filesUserName,
-            filesUsersGroupName, cancellationToken);
-        if (changeOneFileOwnerResult.IsFailure)
-        {
-            return await LogErrorAndSendMessageFromError(
-                InstallerErrors.FileOwnerCanNotBeChanged(appSettingsFileFullPath), cancellationToken);
-        }
-
-        //პარამეტრების ფაილი გადავცეთ სერვისის მომხმარებელს; განახლების მოთხოვნაში ის არ მოდის, ამიტომ null
-        Result changeSettingsFileOwnerResult = await ChangeSettingsFileOwnerToServiceUser(appSettingsFileFullPath,
-            serviceEnvName, null, cancellationToken);
+        //შეიცვალოს პარამეტრების ფაილის მფლობელი. Linux-ზე ის სერვისის მომხმარებელს გადაეცემა, რომელიც განახლების
+        //მოთხოვნაში არ მოდის და დარეგისტრირებული სერვისიდან დგინდება
+        Result changeSettingsFileOwnerResult = await ChangeUpdatedSettingsFileOwner(appSettingsFileFullPath,
+            serviceEnvName, filesUserName, filesUsersGroupName, cancellationToken);
         if (changeSettingsFileOwnerResult.IsFailure)
         {
             return await LogErrorAndSendMessageFromError(
@@ -283,6 +299,15 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         {
             return await LogErrorAndSendMessageFromError(
                 InstallerErrors.InstallerInstallFolderDoesNotCreated(projectInstallFullPath), cancellationToken);
+        }
+
+        //თუ სერვისი ფაილების მომხმარებლით არ მუშაობს (მაგ. root-ით), შევამოწმოთ, რომ სამუშაო და პროექტის ფოლდერებს
+        //ფაილების მომხმარებელი ვერ შეცვლის. თუ ასე არ არის, ინსტალაცია არ იწყება და გაშვებულ სერვისს არ ვეხებით
+        Result checkFoldersResult = await CheckServiceFoldersAreProtected(checkedWorkFolder,
+            checkedProjectInstallFullPath, serviceUserName, filesUserName, cancellationToken);
+        if (checkFoldersResult.IsFailure)
+        {
+            return checkFoldersResult.Error;
         }
 
         string projectInstallFullPathWithEnv = Path.Combine(projectInstallFullPath, environmentName);
@@ -433,11 +458,11 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         await LogInfoAndSendMessage("WriteAllTextToPath {0}...", projectInstallFullPathWithEnv, cancellationToken);
         appSettingsFile?.WriteAllTextToPath(projectInstallFullPathWithEnv);
 
-        await LogInfoAndSendMessage("Change Owner for Path {0} for user {1} and group {2}",
-            projectInstallFullPathWithEnv, filesUserName, filesUsersGroupName, cancellationToken);
+        await LogInfoAndSendMessage("Change Owner for Path {0} for service user {1} (files user {2}, group {3})",
+            projectInstallFullPathWithEnv, serviceUserName, filesUserName, filesUsersGroupName, cancellationToken);
 
-        Result changeOwnerResult = await ChangeFolderOwner(projectInstallFullPathWithEnv, filesUserName,
-            filesUsersGroupName, cancellationToken);
+        Result changeOwnerResult = await ChangeServiceFolderOwner(projectInstallFullPathWithEnv, serviceUserName,
+            filesUserName, filesUsersGroupName, cancellationToken);
         if (changeOwnerResult.IsFailure)
         {
             return await LogErrorAndSendMessageFromError(
@@ -449,7 +474,7 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         {
             string appSettingsFileFullPath = appSettingsFile.AppSettingsFileFullPath(projectInstallFullPathWithEnv);
             Result changeSettingsFileOwnerResult = await ChangeSettingsFileOwnerToServiceUser(appSettingsFileFullPath,
-                serviceEnvName, serviceUserName, cancellationToken);
+                serviceUserName, cancellationToken);
             if (changeSettingsFileOwnerResult.IsFailure)
             {
                 return await LogErrorAndSendMessageFromError(

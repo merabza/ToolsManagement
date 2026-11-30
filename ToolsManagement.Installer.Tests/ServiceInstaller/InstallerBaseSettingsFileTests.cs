@@ -1,11 +1,9 @@
 using System;
 using System.IO;
-using System.IO.Compression;
 using System.Threading.Tasks;
 using SystemTools.SharedKernel;
 using ToolsManagement.Installer.Domain;
 using ToolsManagement.Installer.Errors;
-using ToolsManagement.Installer.ServiceInstaller;
 using Xunit;
 
 namespace ToolsManagement.Installer.Tests.ServiceInstaller;
@@ -24,6 +22,7 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
     private readonly string _appSettingsFileFullPath;
     private readonly string _installFolder;
     private readonly string _installWorkFolder;
+    private readonly string _projectInstallFullPath;
     private readonly string _projectInstallFullPathWithEnv;
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("InstallerBaseSettingsFileTests");
 
@@ -31,7 +30,8 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
     {
         _installFolder = Path.Combine(_root.FullName, "Install");
         _installWorkFolder = Path.Combine(_root.FullName, "Work");
-        _projectInstallFullPathWithEnv = Path.Combine(_installFolder, ProjectName, EnvironmentName);
+        _projectInstallFullPath = Path.Combine(_installFolder, ProjectName);
+        _projectInstallFullPathWithEnv = Path.Combine(_projectInstallFullPath, EnvironmentName);
         _appSettingsFileFullPath = Path.Combine(_projectInstallFullPathWithEnv, AppSettingsFileName);
     }
 
@@ -40,8 +40,10 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
         _root.Delete(true);
     }
 
+    //მომხმარებელი განახლების მოთხოვნაში არ მოდის: მფლობელს ერთი ნაბიჯი ცვლის, რომელიც Linux-ზე მას დარეგისტრირებული
+    //სერვისიდან ადგენს, ნაგულისხმევად (Windows) კი ფაილს, როგორც ადრე, ფაილების მომხმარებელს აძლევს
     [Fact]
-    public async Task RunUpdateSettings_WritesOwnerOnlyFileAndGivesItToServiceUserAfterFilesUser()
+    public async Task RunUpdateSettings_WritesOwnerOnlyFileAndChangesItsOwnerBeforeStartingService()
     {
         // Arrange
         Directory.CreateDirectory(_projectInstallFullPathWithEnv);
@@ -57,10 +59,9 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
         Assert.True(result.IsSuccess);
         Assert.Equal(newAppSettings, await File.ReadAllTextAsync(_appSettingsFileFullPath));
         UnixFileModeAssert.OwnerOnlyOnUnix(_appSettingsFileFullPath);
-        //მომხმარებელი განახლების მოთხოვნაში არ მოდის, ამიტომ ინსტალერი მას თვითონ ადგენს (null)
         Assert.Equal([
-            "StopService", $"ChangeOneFileOwner {_appSettingsFileFullPath} merab:merab",
-            $"ChangeSettingsFileOwnerToServiceUser {_appSettingsFileFullPath} {ServiceEnvName} (null)", "StartService"
+            "StopService", $"ChangeUpdatedSettingsFileOwner {_appSettingsFileFullPath} {ServiceEnvName}",
+            $"ChangeOneFileOwner {_appSettingsFileFullPath} merab:merab", "StartService"
         ], installer.Calls);
     }
 
@@ -70,7 +71,7 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
     {
         // Arrange
         Directory.CreateDirectory(_projectInstallFullPathWithEnv);
-        var installer = new FakeInstaller(true, true, false);
+        var installer = new FakeInstaller(true, true, FakeInstaller.ChangeUpdatedSettingsFileOwnerStep);
 
         // Act
         Result result = await installer.RunUpdateSettings(ProjectName, EnvironmentName, AppSettingsFileName,
@@ -87,7 +88,7 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
     public async Task RunUpdateService_WritesOwnerOnlyFileAndGivesItToServiceUserAfterFolderOwner()
     {
         // Arrange
-        CreateProgramArchive();
+        TestProgramArchive.Create(_installWorkFolder, ArchiveFileName, ProjectName);
         string newAppSettings = CreateAppSettings("2");
         var installer = new FakeInstaller(false, false);
 
@@ -101,9 +102,11 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
         Assert.Equal(newAppSettings, await File.ReadAllTextAsync(_appSettingsFileFullPath));
         UnixFileModeAssert.OwnerOnlyOnUnix(_appSettingsFileFullPath);
         Assert.Equal([
+            $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} svcuser merab",
+            $"ChangeServiceFolderOwner {_projectInstallFullPathWithEnv} svcuser",
             $"ChangeFolderOwner {_projectInstallFullPathWithEnv} merab:merab",
-            $"ChangeSettingsFileOwnerToServiceUser {_appSettingsFileFullPath} {ServiceEnvName} svcuser",
-            "RegisterService svcuser", "StartService"
+            $"ChangeSettingsFileOwnerToServiceUser {_appSettingsFileFullPath} svcuser", "RegisterService svcuser",
+            "StartService"
         ], installer.Calls);
     }
 
@@ -111,7 +114,7 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
     public async Task RunUpdateService_WithoutSettingsFile_DoesNotChangeSettingsFileOwner()
     {
         // Arrange
-        CreateProgramArchive();
+        TestProgramArchive.Create(_installWorkFolder, ArchiveFileName, ProjectName);
         var installer = new FakeInstaller(false, false);
 
         // Act
@@ -122,25 +125,15 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
         Assert.True(result.IsSuccess);
         Assert.Equal("{}", await File.ReadAllTextAsync(_appSettingsFileFullPath));
         Assert.Equal([
-            $"ChangeFolderOwner {_projectInstallFullPathWithEnv} merab:merab", "RegisterService svcuser", "StartService"
+            $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} svcuser merab",
+            $"ChangeServiceFolderOwner {_projectInstallFullPathWithEnv} svcuser",
+            $"ChangeFolderOwner {_projectInstallFullPathWithEnv} merab:merab", "RegisterService svcuser",
+            "StartService"
         ], installer.Calls);
     }
 
     private static string CreateAppSettings(string appSettingsVersion)
     {
         return $$"""{"VersionInfo":{"AppSettingsVersion":"{{appSettingsVersion}}"},"Secret":"value"}""";
-    }
-
-    //პროგრამის არქივი, როგორსაც ინსტალერი სამუშაო ფოლდერში იღებს: მთავარი dll (ვერსიის დასადგენად ნებისმიერი
-    //ნამდვილი assembly გამოდგება) და publish-ის appsettings.json
-    private void CreateProgramArchive()
-    {
-        Directory.CreateDirectory(_installWorkFolder);
-        using ZipArchive archive = ZipFile.Open(Path.Combine(_installWorkFolder, ArchiveFileName),
-            ZipArchiveMode.Create);
-        archive.CreateEntryFromFile(typeof(InstallerBase).Assembly.Location, $"{ProjectName}.dll");
-        ZipArchiveEntry appSettingsEntry = archive.CreateEntry(AppSettingsFileName);
-        using var writer = new StreamWriter(appSettingsEntry.Open());
-        writer.Write("{}");
     }
 }

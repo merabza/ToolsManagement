@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -13,6 +15,7 @@ namespace ToolsManagement.Installer.ServiceInstaller;
 public sealed class LinuxServiceInstaller : InstallerBase
 {
     private const string NftablesConfFileName = "/etc/nftables.conf";
+    private const string RootUserName = "root";
     private const string WebminTable = "webmin_profile_hosting";
     private const string WebminTcpPortsSet = "profile_hosting_tcp_ports";
     private readonly string _dotnetRunner;
@@ -405,41 +408,50 @@ public sealed class LinuxServiceInstaller : InstallerBase
 
         if (File.Exists(filePath))
         {
+            //-h: თუ ფაილი symlink-ით შეიცვალა, შეიცვლება თვითონ symlink-ის მფლობელი და არა იმ ფაილისა, რომელზეც ის მიუთითებს
             return StShared.RunProcess(UseConsole, _logger, "chown",
-                $"{filesUserName}{(string.IsNullOrWhiteSpace(filesUsersGroupName) ? string.Empty : $":{filesUsersGroupName}")} {filePath}");
+                $"-h {filesUserName}{(string.IsNullOrWhiteSpace(filesUsersGroupName) ? string.Empty : $":{filesUsersGroupName}")} \"{filePath}\"");
         }
 
         return await LogErrorAndSendMessageFromError(InstallerErrors.FileIsNotExists(filePath), cancellationToken);
     }
 
-    //პარამეტრების ფაილი (mode 600) გადაეცემა სერვისის მომხმარებელს, ანუ იმას, ვინც systemd unit-ის User=-შია.
-    //პარამეტრების განახლებისას მომხმარებელი არ გადმოეცემა და unit ფაილიდან იკითხება; თუ იქ User= არ არის,
-    //მფლობელი არ იცვლება (ასეთი სერვისი root-ით მუშაობს, root კი ფაილს ისედაც კითხულობს)
+    //პარამეტრების ფაილი (mode 600) გადაეცემა სერვისის მომხმარებელს, ანუ იმას, ვინც systemd unit-ის User=-შია
     protected override async ValueTask<Result> ChangeSettingsFileOwnerToServiceUser(string filePath,
-        string serviceEnvName, string? serviceUserName, CancellationToken cancellationToken = default)
+        string serviceUserName, CancellationToken cancellationToken = default)
     {
-        string? userName = serviceUserName;
-        string serviceConfigFileName = GetServiceConfigFileName(serviceEnvName);
-        if (string.IsNullOrWhiteSpace(userName) && File.Exists(serviceConfigFileName))
-        {
-            userName = GetServiceUserName(await File.ReadAllTextAsync(serviceConfigFileName, cancellationToken));
-        }
-
-        if (string.IsNullOrWhiteSpace(userName))
-        {
-            await LogWarningAndSendMessage("Service {0} user is unknown. settings file owner not changed",
-                serviceEnvName, cancellationToken);
-            return Result.Success();
-        }
-
-        await LogInfoAndSendMessage("Change owner of settings file {0} to service user {1}", filePath, userName,
+        await LogInfoAndSendMessage("Change owner of settings file {0} to service user {1}", filePath, serviceUserName,
             cancellationToken);
         //-h: თუ ფაილი symlink-ით შეიცვალა, შეიცვლება თვითონ symlink-ის მფლობელი და არა იმ ფაილისა, რომელზეც ის მიუთითებს
-        return StShared.RunProcess(UseConsole, _logger, "chown", $"-h {userName} \"{filePath}\"");
+        return StShared.RunProcess(UseConsole, _logger, "chown", $"-h {serviceUserName} \"{filePath}\"");
     }
 
-    //systemd unit-ის ტექსტიდან User=-ის მნიშვნელობა; systemd-ის მსგავსად მოქმედებს ბოლო ჩანაწერი
-    internal static string? GetServiceUserName(string serviceFileText)
+    //პარამეტრების განახლება: ფაილი (mode 600) პირდაპირ სერვისის მომხმარებელს (unit-ის User=-ს) გადაეცემა. ფაილების
+    //მომხმარებელი მას მხოლოდ მაშინ იღებს, როცა სერვისიც მისით მუშაობს: სხვა (მაგ. root-ის) სერვისის ფაილი მას წამითაც არ
+    //უნდა ეკუთვნოდეს, თორემ ფაილს ჩასაწერად გახსნიდა და გახსნილს დაიტოვებდა
+    protected override async ValueTask<Result> ChangeUpdatedSettingsFileOwner(string filePath, string serviceEnvName,
+        string? filesUserName, string? filesUsersGroupName, CancellationToken cancellationToken = default)
+    {
+        string serviceConfigFileName = GetServiceConfigFileName(serviceEnvName);
+        if (!File.Exists(serviceConfigFileName))
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.ServiceIsNotExists(serviceEnvName),
+                cancellationToken);
+        }
+
+        string serviceUserName =
+            GetServiceUserName(await File.ReadAllTextAsync(serviceConfigFileName, cancellationToken));
+        if (LinuxServiceFilesProtection.FilesUserOwnsServiceFiles(serviceUserName, filesUserName))
+        {
+            return await ChangeOneFileOwner(filePath, filesUserName, filesUsersGroupName, cancellationToken);
+        }
+
+        return await ChangeSettingsFileOwnerToServiceUser(filePath, serviceUserName, cancellationToken);
+    }
+
+    //systemd unit-ის ტექსტიდან User=-ის მნიშვნელობა; systemd-ის მსგავსად მოქმედებს ბოლო ჩანაწერი. თუ User= არ არის
+    //(ან ბოლო ჩანაწერი ცარიელია), systemd სერვისს root-ით უშვებს
+    internal static string GetServiceUserName(string serviceFileText)
     {
         const string userKey = "User=";
         string? userName = null;
@@ -452,7 +464,72 @@ public sealed class LinuxServiceInstaller : InstallerBase
             }
         }
 
-        return string.IsNullOrWhiteSpace(userName) ? null : userName;
+        return string.IsNullOrWhiteSpace(userName) ? RootUserName : userName;
+    }
+
+    //სერვისის ფოლდერს ფაილების მომხმარებელი მხოლოდ მაშინ იღებს, როცა სერვისიც მისით მუშაობს. სხვა (მაგ. root-ის)
+    //სერვისის ფოლდერი root-ს ეკუთვნის და მასში ჩაწერა მხოლოდ root-ს შეუძლია, რომ ფაილების მომხმარებელმა ვერ
+    //ჩაანაცვლოს ის, რასაც ეს სერვისი უშვებს
+    protected override async ValueTask<Result> ChangeServiceFolderOwner(string folderPath, string serviceUserName,
+        string filesUserName, string filesUsersGroupName, CancellationToken cancellationToken = default)
+    {
+        if (LinuxServiceFilesProtection.FilesUserOwnsServiceFiles(serviceUserName, filesUserName))
+        {
+            return await ChangeFolderOwner(folderPath, filesUserName, filesUsersGroupName, cancellationToken);
+        }
+
+        await LogInfoAndSendMessage("Service user {0} is not files user {1}, so folder {2} is given to root",
+            serviceUserName, filesUserName, folderPath, cancellationToken);
+        foreach ((string program, string arguments) in
+                 LinuxServiceFilesProtection.GetRootOnlyFolderCommands(folderPath))
+        {
+            Result result = StShared.RunProcess(UseConsole, _logger, program, arguments);
+            if (result.IsFailure)
+            {
+                return result;
+            }
+        }
+
+        return Result.Success();
+    }
+
+    //თუ სერვისი ფაილების მომხმარებლით არ მუშაობს (მაგ. root-ით), სამუშაო ფოლდერი, პროექტის ფოლდერი და მათი ყველა
+    //მშობელი უნდა იყოს ნამდვილი ფოლდერი (არა symlink), root-ს უნდა ეკუთვნოდეს და ჯგუფს და სხვებს მასში ჩაწერა არ უნდა
+    //შეეძლოთ. სხვაგვარად ფაილების მომხმარებელი არქივს, გაშლილ ფაილებს ან ფოლდერს ჩაანაცვლებდა და სერვისში თავის კოდს
+    //ჩადებდა. ინსტალერი ამ ფოლდერებს თვითონ არ ასწორებს: სამუშაო ფოლდერი და /var/dotnet კონფიგურაციის ნაწილია
+    protected override async ValueTask<Result> CheckServiceFoldersAreProtected(string installWorkFolder,
+        string projectInstallFolder, string serviceUserName, string filesUserName,
+        CancellationToken cancellationToken = default)
+    {
+        if (LinuxServiceFilesProtection.FilesUserOwnsServiceFiles(serviceUserName, filesUserName))
+        {
+            return Result.Success();
+        }
+
+        List<string> folders = LinuxServiceFilesProtection.GetFolderAndParents(installWorkFolder)
+            .Union(LinuxServiceFilesProtection.GetFolderAndParents(projectInstallFolder), StringComparer.Ordinal)
+            .ToList();
+        Result<(string, int)> statResult = StShared.RunProcessWithOutput(UseConsole, _logger, "stat",
+            LinuxServiceFilesProtection.GetStatArguments(folders));
+        if (statResult.IsFailure)
+        {
+            Error error =
+                await LogErrorAndSendMessageFromError(LinuxServiceInstallerErrors.FoldersCanNotBeChecked,
+                    cancellationToken);
+            return Result.CreateValidationError([.. statResult.Error.ToErrorArray(), error]);
+        }
+
+        string? unprotectedFolder =
+            LinuxServiceFilesProtection.FindUnprotectedFolder(folders, statResult.Value.Item1);
+        if (unprotectedFolder is not null)
+        {
+            return await LogErrorAndSendMessageFromError(
+                LinuxServiceInstallerErrors.FolderIsNotProtected(unprotectedFolder), cancellationToken);
+        }
+
+        await LogInfoAndSendMessage("Only root can change the folders of service user {0}", serviceUserName,
+            cancellationToken);
+        return Result.Success();
     }
 
     protected override async ValueTask<Result> ChangeFolderOwner(string folderPath, string filesUserName,

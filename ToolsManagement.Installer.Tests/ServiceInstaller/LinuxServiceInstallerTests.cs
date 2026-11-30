@@ -31,7 +31,7 @@ public sealed class LinuxServiceInstallerTests
     public void GetServiceUserName_GeneratedServiceFile_ReturnsItsUser()
     {
         // Act
-        string? userName = LinuxServiceInstaller.GetServiceUserName(GeneratedServiceFileText);
+        string userName = LinuxServiceInstaller.GetServiceUserName(GeneratedServiceFileText);
 
         // Assert
         Assert.Equal("merab", userName);
@@ -45,24 +45,25 @@ public sealed class LinuxServiceInstallerTests
     public void GetServiceUserName_ServiceFileWithUser_ReturnsUser(string serviceFileText, string expectedUserName)
     {
         // Act
-        string? userName = LinuxServiceInstaller.GetServiceUserName(serviceFileText);
+        string userName = LinuxServiceInstaller.GetServiceUserName(serviceFileText);
 
         // Assert
         Assert.Equal(expectedUserName, userName);
     }
 
+    //User=-ის გარეშე systemd სერვისს root-ით უშვებს
     [Theory]
     [InlineData("[Service]\nExecStart=/usr/bin/dotnet /var/dotnet/TestApp/Test/TestApp.dll\n")]
     [InlineData("[Service]\nUser=\n")]
     [InlineData("[Service]\n#User=merab\n")]
     //ცარიელი ბოლო ჩანაწერი systemd-ში მომხმარებელს აუქმებს
     [InlineData("[Service]\nUser=merab\nUser=\n")]
-    public void GetServiceUserName_ServiceFileWithoutUser_ReturnsNull(string serviceFileText)
+    public void GetServiceUserName_ServiceFileWithoutUser_ReturnsRoot(string serviceFileText)
     {
         // Act
-        string? userName = LinuxServiceInstaller.GetServiceUserName(serviceFileText);
+        string userName = LinuxServiceInstaller.GetServiceUserName(serviceFileText);
 
         // Assert
-        Assert.Null(userName);
+        Assert.Equal("root", userName);
     }
 }

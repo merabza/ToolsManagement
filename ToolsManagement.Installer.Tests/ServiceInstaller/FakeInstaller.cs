@@ -7,23 +7,34 @@ using ToolsManagement.Installer.ServiceInstaller;
 
 namespace ToolsManagement.Installer.Tests.ServiceInstaller;
 
-//ინსტალერი სისტემური ბრძანებების გარეშე: იმახსოვრებს, რა გამოიძახა InstallerBase-მა და რა თანმიმდევრობით
+//ინსტალერი სისტემური ბრძანებების გარეშე: იმახსოვრებს, რა გამოიძახა InstallerBase-მა და რა თანმიმდევრობით.
+//failingStep-ში დასახელებული ნაბიჯი შეცდომას (StepFailedError) აბრუნებს
 internal sealed class FakeInstaller : InstallerBase
 {
-    private readonly bool _settingsFileOwnerCanBeChanged;
+    public const string CheckServiceFoldersAreProtectedStep = nameof(CheckServiceFoldersAreProtected);
+    public const string ChangeServiceFolderOwnerStep = nameof(ChangeServiceFolderOwner);
+    public const string ChangeUpdatedSettingsFileOwnerStep = nameof(ChangeUpdatedSettingsFileOwner);
+    public const string ChangeSettingsFileOwnerToServiceUserStep = nameof(ChangeSettingsFileOwnerToServiceUser);
+
+    private readonly string? _failingStep;
     private bool _serviceExists;
     private bool _serviceIsRunning;
 
     // ReSharper disable once ConvertToPrimaryConstructor
-    public FakeInstaller(bool serviceExists, bool serviceIsRunning, bool settingsFileOwnerCanBeChanged = true) : base(
-        false, NullLogger.Instance, "linux-x64", null, null)
+    public FakeInstaller(bool serviceExists, bool serviceIsRunning, string? failingStep = null) : base(false,
+        NullLogger.Instance, "linux-x64", null, null)
     {
         _serviceExists = serviceExists;
         _serviceIsRunning = serviceIsRunning;
-        _settingsFileOwnerCanBeChanged = settingsFileOwnerCanBeChanged;
+        _failingStep = failingStep;
     }
 
     public List<string> Calls { get; } = [];
+
+    public static Error StepFailedError(string step)
+    {
+        return Error.Problem($"Test{step}Failed", $"{step} failed");
+    }
 
     protected override ValueTask<Result<bool>> IsServiceRegisteredProperly(string projectName, string serviceEnvName,
         string serviceUserName, string installFolderPath, string? serviceDescriptionSignature,
@@ -47,13 +58,41 @@ internal sealed class FakeInstaller : InstallerBase
         return ValueTask.FromResult(Result.Success());
     }
 
-    protected override ValueTask<Result> ChangeSettingsFileOwnerToServiceUser(string filePath,
-        string serviceEnvName, string? serviceUserName, CancellationToken cancellationToken = default)
+    protected override ValueTask<Result> CheckServiceFoldersAreProtected(string installWorkFolder,
+        string projectInstallFolder, string serviceUserName, string filesUserName,
+        CancellationToken cancellationToken = default)
     {
-        Calls.Add($"ChangeSettingsFileOwnerToServiceUser {filePath} {serviceEnvName} {serviceUserName ?? "(null)"}");
-        return ValueTask.FromResult(_settingsFileOwnerCanBeChanged
-            ? Result.Success()
-            : Result.Failure(Error.Problem("TestChownFailed", "chown failed")));
+        return ValueTask.FromResult(Record(CheckServiceFoldersAreProtectedStep,
+            $"{installWorkFolder} {projectInstallFolder} {serviceUserName} {filesUserName}"));
+    }
+
+    //ჩანაწერის შემდეგ საბაზო მეთოდიც სრულდება, რომ ტესტებმა ნაგულისხმევი (Windows-ის) ქცევაც შეამოწმონ
+    protected override async ValueTask<Result> ChangeServiceFolderOwner(string folderPath, string serviceUserName,
+        string filesUserName, string filesUsersGroupName, CancellationToken cancellationToken = default)
+    {
+        Result result = Record(ChangeServiceFolderOwnerStep, $"{folderPath} {serviceUserName}");
+        return result.IsFailure
+            ? result
+            : await base.ChangeServiceFolderOwner(folderPath, serviceUserName, filesUserName, filesUsersGroupName,
+                cancellationToken);
+    }
+
+    //ჩანაწერის შემდეგ საბაზო მეთოდიც სრულდება, რომ ტესტებმა ნაგულისხმევი (Windows-ის) ქცევაც შეამოწმონ
+    protected override async ValueTask<Result> ChangeUpdatedSettingsFileOwner(string filePath, string serviceEnvName,
+        string? filesUserName, string? filesUsersGroupName, CancellationToken cancellationToken = default)
+    {
+        Result result = Record(ChangeUpdatedSettingsFileOwnerStep, $"{filePath} {serviceEnvName}");
+        return result.IsFailure
+            ? result
+            : await base.ChangeUpdatedSettingsFileOwner(filePath, serviceEnvName, filesUserName, filesUsersGroupName,
+                cancellationToken);
+    }
+
+    protected override ValueTask<Result> ChangeSettingsFileOwnerToServiceUser(string filePath, string serviceUserName,
+        CancellationToken cancellationToken = default)
+    {
+        return ValueTask.FromResult(Record(ChangeSettingsFileOwnerToServiceUserStep,
+            $"{filePath} {serviceUserName}"));
     }
 
     protected override ValueTask<Result> RemoveService(string serviceEnvName,
@@ -104,5 +143,11 @@ internal sealed class FakeInstaller : InstallerBase
     protected override bool IsServiceRunning(string serviceEnvName)
     {
         return _serviceIsRunning;
+    }
+
+    private Result Record(string step, string arguments)
+    {
+        Calls.Add($"{step} {arguments}");
+        return step == _failingStep ? Result.Failure(StepFailedError(step)) : Result.Success();
     }
 }
