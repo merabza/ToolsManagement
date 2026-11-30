@@ -36,6 +36,19 @@ public sealed class LinuxServiceFilesProtectionTests
         ], commands);
     }
 
+    //GNU rm: -r მთელი შიგთავსით, -f არარსებული ფაილი შეცდომა არ არის, --one-file-system სხვა mount-ში არ შედის,
+    //-- გზა ოფციად არ აღიქმება
+    [Fact]
+    public void GetDeleteFolderCommand_DeletesFolderWithGnuRmWithoutLeavingItsFileSystem()
+    {
+        // Act
+        (string Program, string Arguments) command =
+            LinuxServiceFilesProtection.GetDeleteFolderCommand("/var/dotnet/WebAgent/Prod");
+
+        // Assert
+        Assert.Equal(("rm", "-rf --one-file-system -- \"/var/dotnet/WebAgent/Prod\""), command);
+    }
+
     [Theory]
     [InlineData("/home/merab/WebAgentData/InstallerWork", "/", "/home", "/home/merab", "/home/merab/WebAgentData",
         "/home/merab/WebAgentData/InstallerWork")]

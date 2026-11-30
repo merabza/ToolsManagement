@@ -103,6 +103,14 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         return ValueTask.FromResult(Result.Success());
     }
 
+    //ფოლდერის წაშლა მთელი შიგთავსით; შეცდომისას, Directory.Delete-ის მსგავსად, გამონაკლისს ისვრის. ნაგულისხმევად
+    //Directory.Delete-ს იძახებს (Windows). Linux-ზე root-ის ინსტალერი ისეთ ფოლდერებსაც შლის, რომლებშიც ფაილების
+    //მომხმარებელს ჩაწერა შეუძლია, ამიტომ იქ წაშლა ისე ხდება, რომ ამ მომხმარებელმა ის ფოლდერის გარეთ ვერ გადაამისამართოს
+    protected virtual void DeleteFolderRecursively(string folderPath)
+    {
+        Directory.Delete(folderPath, true);
+    }
+
     private static string GetServiceEnvName(string projectName, string environmentName)
     {
         return $"{projectName}{environmentName}";
@@ -325,7 +333,7 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         {
             await LogInfoAndSendMessage("Delete Existing Project files in {0}", projectFilesFolderFullName,
                 cancellationToken);
-            Directory.Delete(projectFilesFolderFullName, true);
+            DeleteFolderRecursively(projectFilesFolderFullName);
         }
 
         await ZipFile.ExtractToDirectoryAsync(archiveFileFullName, projectFilesFolderFullName, cancellationToken);
@@ -423,7 +431,7 @@ public /*open*/ abstract class InstallerBase : MessageLogger
                 {
                     await LogInfoAndSendMessage("Try to delete folder {0} {1}...", projectInstallFullPathWithEnv,
                         tryCount, cancellationToken);
-                    Directory.Delete(projectInstallFullPathWithEnv, true);
+                    DeleteFolderRecursively(projectInstallFullPathWithEnv);
                     await LogInfoAndSendMessage("Folder {0} {1} deleted successfully", projectInstallFullPathWithEnv,
                         tryCount, cancellationToken);
                 }
@@ -583,7 +591,7 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         {
             await LogInfoAndSendMessage("Delete Existing Project files in {0}", projectFilesFolderFullName,
                 cancellationToken);
-            Directory.Delete(projectFilesFolderFullName, true);
+            DeleteFolderRecursively(projectFilesFolderFullName);
         }
 
         await ZipFile.ExtractToDirectoryAsync(archiveFileFullName, projectFilesFolderFullName, cancellationToken);
@@ -633,7 +641,7 @@ public /*open*/ abstract class InstallerBase : MessageLogger
                 {
                     await LogInfoAndSendMessage("Try to delete folder {0} {1}...", projectInstallFullPath, tryCount,
                         cancellationToken);
-                    Directory.Delete(projectInstallFullPath, true);
+                    DeleteFolderRecursively(projectInstallFullPath);
                     await LogInfoAndSendMessage("Folder {0} deleted successfully", projectInstallFullPath,
                         cancellationToken);
                     deleteSuccess = true;
@@ -820,7 +828,7 @@ public /*open*/ abstract class InstallerBase : MessageLogger
 
         if (Directory.Exists(projectInstallFullPath))
         {
-            Directory.Delete(projectInstallFullPath, true);
+            DeleteFolderRecursively(projectInstallFullPath);
         }
 
         return Result.Success();

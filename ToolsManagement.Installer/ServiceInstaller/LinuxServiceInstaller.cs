@@ -532,6 +532,19 @@ public sealed class LinuxServiceInstaller : InstallerBase
         return Result.Success();
     }
 
+    //ძველი ფოლდერი შეიძლება ფაილების მომხმარებელს (merab) ეკუთვნოდეს, ინსტალერი კი root-ით მუშაობს. Directory.Delete
+    //ქვეფოლდერში გზით შედის, ამიტომ ამ მომხმარებელს შეუძლია წაშლის დროს ქვეფოლდერი symlink-ით ჩაანაცვლოს და root-ს
+    //სხვა ფოლდერის (მაგ. /etc) შიგთავსი წააშლევინოს. GNU rm ჩანაცვლებულ symlink-ს არ მიჰყვება (იხ. GetDeleteFolderCommand)
+    protected override void DeleteFolderRecursively(string folderPath)
+    {
+        (string program, string arguments) = LinuxServiceFilesProtection.GetDeleteFolderCommand(folderPath);
+        Result result = StShared.RunProcess(UseConsole, _logger, program, arguments);
+        if (result.IsFailure)
+        {
+            throw new IOException($"Folder {folderPath} could not be deleted");
+        }
+    }
+
     protected override async ValueTask<Result> ChangeFolderOwner(string folderPath, string filesUserName,
         string filesUsersGroupName, CancellationToken cancellationToken = default)
     {

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -8,10 +9,11 @@ using ToolsManagement.Installer.ServiceInstaller;
 namespace ToolsManagement.Installer.Tests.ServiceInstaller;
 
 //ინსტალერი სისტემური ბრძანებების გარეშე: იმახსოვრებს, რა გამოიძახა InstallerBase-მა და რა თანმიმდევრობით.
-//failingStep-ში დასახელებული ნაბიჯი შეცდომას (StepFailedError) აბრუნებს
+//failingStep-ში დასახელებული ნაბიჯი შეცდომას (StepFailedError) აბრუნებს, DeleteFolderRecursively კი IOException-ს ისვრის
 internal sealed class FakeInstaller : InstallerBase
 {
     public const string CheckServiceFoldersAreProtectedStep = nameof(CheckServiceFoldersAreProtected);
+    public const string DeleteFolderRecursivelyStep = nameof(DeleteFolderRecursively);
     public const string ChangeServiceFolderOwnerStep = nameof(ChangeServiceFolderOwner);
     public const string ChangeUpdatedSettingsFileOwnerStep = nameof(ChangeUpdatedSettingsFileOwner);
     public const string ChangeSettingsFileOwnerToServiceUserStep = nameof(ChangeSettingsFileOwnerToServiceUser);
@@ -93,6 +95,18 @@ internal sealed class FakeInstaller : InstallerBase
     {
         return ValueTask.FromResult(Record(ChangeSettingsFileOwnerToServiceUserStep,
             $"{filePath} {serviceUserName}"));
+    }
+
+    //ჩანაწერის შემდეგ საბაზო მეთოდი (Directory.Delete) ფოლდერს მართლა შლის, რომ ინსტალაცია გაგრძელდეს და ტესტებმა
+    //ნაგულისხმევი (Windows-ის) ქცევაც შეამოწმონ. შეცდომისას, Directory.Delete-ის მსგავსად, გამონაკლისს ისვრის
+    protected override void DeleteFolderRecursively(string folderPath)
+    {
+        if (Record(DeleteFolderRecursivelyStep, folderPath).IsFailure)
+        {
+            throw new IOException($"{DeleteFolderRecursivelyStep} failed");
+        }
+
+        base.DeleteFolderRecursively(folderPath);
     }
 
     protected override ValueTask<Result> RemoveService(string serviceEnvName,

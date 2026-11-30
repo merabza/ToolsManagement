@@ -30,6 +30,15 @@ internal static class LinuxServiceFilesProtection
         return [("chown", $"-R root:root \"{folderPath}\""), ("chmod", $"-R go-w \"{folderPath}\"")];
     }
 
+    //ფოლდერის წაშლა მთელი შიგთავსით ისე, რომ ფაილების მომხმარებელმა წაშლა ფოლდერის გარეთ ვერ გადაამისამართოს.
+    //GNU rm ხეს fts-ით გადის: ქვეფოლდერს მშობლის დესკრიპტორიდან O_NOFOLLOW-ით ხსნის, ჩანაწერს unlinkat-ით შლის, ამიტომ
+    //symlink-ით ჩანაცვლებულ ქვეფოლდერს არ მიჰყვება. --one-file-system: სხვა ფაილურ სისტემაში (mount) არ შედის;
+    //--: გზა ოფციად არ აღიქმება
+    public static (string Program, string Arguments) GetDeleteFolderCommand(string folderPath)
+    {
+        return ("rm", $"-rf --one-file-system -- \"{folderPath}\"");
+    }
+
     //ფოლდერი და მისი ყველა მშობელი "/"-მდე, ზემოდან ქვემოთ: /var/dotnet/App → /, /var, /var/dotnet, /var/dotnet/App
     public static List<string> GetFolderAndParents(string folderPath)
     {
