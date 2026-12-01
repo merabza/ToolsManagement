@@ -104,6 +104,15 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         return ValueTask.FromResult(Result.Success());
     }
 
+    //სერვისის ინსტალაციის დაწყებამდე: თუ სერვისის ლოგისა და მონაცემების ფოლდერებს სისტემა ქმნის (Linux-ზე systemd, როცა
+    //სერვისი root-ით არ მუშაობს), მათ მშობლებს სერვისის მომხმარებელი ვერ უნდა ცვლიდეს. ნაგულისხმევად არაფერს ამოწმებს
+    //(Windows)
+    protected virtual ValueTask<Result> CheckServiceDataFoldersParentsAreProtected(string projectName,
+        string serviceUserName, CancellationToken cancellationToken = default)
+    {
+        return ValueTask.FromResult(Result.Success());
+    }
+
     //ფოლდერის წაშლა მთელი შიგთავსით; შეცდომისას, Directory.Delete-ის მსგავსად, გამონაკლისს ისვრის. ნაგულისხმევად
     //Directory.Delete-ს იძახებს (Windows). Linux-ზე root-ის ინსტალერი ისეთ ფოლდერებსაც შლის, რომლებშიც ფაილების
     //მომხმარებელს ჩაწერა შეუძლია, ამიტომ იქ წაშლა ისე ხდება, რომ ამ მომხმარებელმა ის ფოლდერის გარეთ ვერ გადაამისამართოს
@@ -318,6 +327,15 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         if (checkFoldersResult.IsFailure)
         {
             return checkFoldersResult.Error;
+        }
+
+        //თუ სერვისის ლოგისა და მონაცემების ფოლდერებს სისტემა ქმნის, შევამოწმოთ, რომ მათ მშობლებს სერვისის მომხმარებელი
+        //ვერ შეცვლის. თუ ასე არ არის, ინსტალაცია არ იწყება და გაშვებულ სერვისს არ ვეხებით
+        Result checkDataFoldersResult =
+            await CheckServiceDataFoldersParentsAreProtected(projectName, serviceUserName, cancellationToken);
+        if (checkDataFoldersResult.IsFailure)
+        {
+            return checkDataFoldersResult.Error;
         }
 
         string projectInstallFullPathWithEnv = Path.Combine(projectInstallFullPath, environmentName);

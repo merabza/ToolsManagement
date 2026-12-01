@@ -163,4 +163,49 @@ public sealed class LinuxServiceFilesProtectionTests
         // Assert
         Assert.Equal("stat returned 1 line(s) for 2 folders", unprotectedFolder);
     }
+
+    [Theory]
+    //drwxr-xr-x root, ასეთ მშობელს systemd ქმნის
+    [InlineData("0 41ed")]
+    //drwx--x--x root
+    [InlineData("0 41c9")]
+    public void GetUnprotectedFolderReason_OthersMustEnterRootFolderThatOthersCanEnter_ReturnsNull(string statLine)
+    {
+        // Act
+        string? reason = LinuxServiceFilesProtection.GetUnprotectedFolderReason(statLine, true);
+
+        // Assert
+        Assert.Null(reason);
+    }
+
+    [Theory]
+    //drwxr-x--- root
+    [InlineData("0 41e8", "can not be entered by others")]
+    //drwx------ root
+    [InlineData("0 41c0", "can not be entered by others")]
+    //drwxr-x--- merab, ხელით შექმნილი /var/log/<App>: ჯერ მფლობელი მოწმდება
+    [InlineData("1000 41e8", "is owned by uid 1000, not by root")]
+    //drwxrwxr-x root
+    [InlineData("0 41fd", "is writable by group or others")]
+    public void GetUnprotectedFolderReason_OthersMustEnterUnfitFolder_ReturnsReason(string statLine,
+        string expectedReason)
+    {
+        // Act
+        string? reason = LinuxServiceFilesProtection.GetUnprotectedFolderReason(statLine, true);
+
+        // Assert
+        Assert.Equal(expectedReason, reason);
+    }
+
+    //guria-ს /var/lib/BaGetter root-ს რომ გადაეცეს, 700-ით კი დარჩეს, merab-ის სერვისი თავის ფოლდერს ვერ მიწვდება
+    [Fact]
+    public void FindUnprotectedFolder_OthersMustEnter_ReturnsFolderThatOthersCanNotEnter()
+    {
+        // Act
+        string? unprotectedFolder = LinuxServiceFilesProtection.FindUnprotectedFolder(
+            ["/var/log/BaGetter", "/var/lib/BaGetter"], "0 41ed\n0 41c0\n", true);
+
+        // Assert
+        Assert.Equal("/var/lib/BaGetter can not be entered by others", unprotectedFolder);
+    }
 }

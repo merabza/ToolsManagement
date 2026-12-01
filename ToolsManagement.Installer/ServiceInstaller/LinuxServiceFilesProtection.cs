@@ -60,8 +60,10 @@ internal static class LinuxServiceFilesProtection
         return $"-c \"%u %f\" {string.Join(' ', folders.Select(folder => $"\"{folder}\""))}";
     }
 
-    //stat-ის გამოტანის შეფასება: პირველი ფოლდერი, რომელიც დაცული არ არის, მიზეზთან ერთად; null — ყველა დაცულია
-    public static string? FindUnprotectedFolder(IReadOnlyList<string> folders, string statOutput)
+    //stat-ის გამოტანის შეფასება: პირველი ფოლდერი, რომელიც დაცული არ არის, მიზეზთან ერთად; null — ყველა დაცულია.
+    //othersMustEnter: ფოლდერში შესვლა (x) სხვებსაც უნდა შეეძლოთ
+    public static string? FindUnprotectedFolder(IReadOnlyList<string> folders, string statOutput,
+        bool othersMustEnter = false)
     {
         string[] lines = statOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (lines.Length != folders.Count)
@@ -71,7 +73,7 @@ internal static class LinuxServiceFilesProtection
 
         for (int i = 0; i < folders.Count; i++)
         {
-            string? reason = GetUnprotectedFolderReason(lines[i]);
+            string? reason = GetUnprotectedFolderReason(lines[i], othersMustEnter);
             if (reason is not null)
             {
                 return $"{folders[i]} {reason}";
@@ -82,8 +84,8 @@ internal static class LinuxServiceFilesProtection
     }
 
     //stat-ის ერთი სტრიქონი "<uid> <raw mode>". null ნიშნავს, რომ ეს ნამდვილი ფოლდერია (არა symlink), root-ს ეკუთვნის
-    //და ჯგუფს და სხვებს მასში ჩაწერა არ შეუძლიათ
-    public static string? GetUnprotectedFolderReason(string statLine)
+    //და ჯგუფს და სხვებს მასში ჩაწერა არ შეუძლიათ, ხოლო თუ othersMustEnter, სხვებს მასში შესვლა (x) შეუძლიათ
+    public static string? GetUnprotectedFolderReason(string statLine, bool othersMustEnter = false)
     {
         string[] parts = statLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 2 || !parts[0].All(char.IsAsciiDigit) || !int.TryParse(parts[1],
@@ -111,6 +113,11 @@ internal static class LinuxServiceFilesProtection
         if (((UnixFileMode)rawMode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) != UnixFileMode.None)
         {
             return "is writable by group or others";
+        }
+
+        if (othersMustEnter && ((UnixFileMode)rawMode & UnixFileMode.OtherExecute) == UnixFileMode.None)
+        {
+            return "can not be entered by others";
         }
 
         return null;

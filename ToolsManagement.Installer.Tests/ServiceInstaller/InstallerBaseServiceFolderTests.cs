@@ -76,7 +76,36 @@ public sealed class InstallerBaseServiceFolderTests : IDisposable
         Assert.Equal(InstallerErrors.FolderOwnerCanNotBeChanged(_projectInstallFullPathWithEnv), result.Error);
         Assert.Equal([
             $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} root merab",
+            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} root",
             $"ChangeServiceFolderOwner {_projectInstallFullPathWithEnv} root"
         ], installer.Calls);
+    }
+
+    //ლოგისა და მონაცემების ფოლდერების დაუცველი მშობლების დროს ინსტალაცია არ იწყება: არქივი არ იშლება,
+    //დაინსტალირებული სერვისი არ ჩერდება და მისი ფაილები ადგილზე რჩება
+    [Fact]
+    public async Task RunUpdateService_WhenDataFoldersParentsAreNotProtected_StopsBeforeTouchingInstalledService()
+    {
+        // Arrange
+        TestProgramArchive.Create(_installWorkFolder, ArchiveFileName, ProjectName);
+        Directory.CreateDirectory(_projectInstallFullPathWithEnv);
+        string installedFileFullPath = Path.Combine(_projectInstallFullPathWithEnv, $"{ProjectName}.dll");
+        await File.WriteAllTextAsync(installedFileFullPath, "installed");
+        var installer = new FakeInstaller(true, true, FakeInstaller.CheckServiceDataFoldersParentsAreProtectedStep);
+
+        // Act
+        Result<string> result = await installer.RunUpdateService(ArchiveFileName, ProjectName, EnvironmentName,
+            null, FilesUserName, FilesUserName, FilesUserName, _installWorkFolder, _installFolder, null, null, []);
+
+        // Assert
+        Assert.Equal(
+            FakeInstaller.StepFailedError(FakeInstaller.CheckServiceDataFoldersParentsAreProtectedStep),
+            result.Error);
+        Assert.Equal([
+            $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} merab merab",
+            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} merab"
+        ], installer.Calls);
+        Assert.True(File.Exists(Path.Combine(_installWorkFolder, ArchiveFileName)));
+        Assert.Equal("installed", await File.ReadAllTextAsync(installedFileFullPath));
     }
 }

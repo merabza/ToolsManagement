@@ -21,6 +21,15 @@ public static class LinuxServiceInstallerErrors
             $"{problem}: a service that does not run as the files user is installed only when root alone can change the work folder, the project folder and all their parent folders");
     }
 
+    public static Error DataFoldersParentsCanNotBeChecked => Error.Problem(nameof(DataFoldersParentsCanNotBeChecked),
+        "Owners and permissions of the parent folders of the service log and data folders can not be checked");
+
+    public static Error DataFolderParentIsNotProtected(string problem)
+    {
+        return Error.Problem(nameof(DataFolderParentIsNotProtected),
+            $"{problem}: systemd creates the log and data folders of a service that does not run as root, so a service is installed only when their parent folders are real folders that root alone can change and everyone can enter");
+    }
+
     public static Error ServiceCanNotBeEnabled(string serviceEnvName)
     {
         return Error.Problem(nameof(ServiceCanNotBeEnabled), $"Service {serviceEnvName} is not enabled");

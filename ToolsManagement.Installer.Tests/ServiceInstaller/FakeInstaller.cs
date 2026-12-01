@@ -13,6 +13,10 @@ namespace ToolsManagement.Installer.Tests.ServiceInstaller;
 internal sealed class FakeInstaller : InstallerBase
 {
     public const string CheckServiceFoldersAreProtectedStep = nameof(CheckServiceFoldersAreProtected);
+
+    public const string CheckServiceDataFoldersParentsAreProtectedStep =
+        nameof(CheckServiceDataFoldersParentsAreProtected);
+
     public const string DeleteFolderRecursivelyStep = nameof(DeleteFolderRecursively);
     public const string ChangeServiceFolderOwnerStep = nameof(ChangeServiceFolderOwner);
     public const string ChangeUpdatedSettingsFileOwnerStep = nameof(ChangeUpdatedSettingsFileOwner);
@@ -66,6 +70,13 @@ internal sealed class FakeInstaller : InstallerBase
     {
         return ValueTask.FromResult(Record(CheckServiceFoldersAreProtectedStep,
             $"{installWorkFolder} {projectInstallFolder} {serviceUserName} {filesUserName}"));
+    }
+
+    protected override ValueTask<Result> CheckServiceDataFoldersParentsAreProtected(string projectName,
+        string serviceUserName, CancellationToken cancellationToken = default)
+    {
+        return ValueTask.FromResult(Record(CheckServiceDataFoldersParentsAreProtectedStep,
+            $"{projectName} {serviceUserName}"));
     }
 
     //ჩანაწერის შემდეგ საბაზო მეთოდიც სრულდება, რომ ტესტებმა ნაგულისხმევი ქცევაც შეამოწმონ

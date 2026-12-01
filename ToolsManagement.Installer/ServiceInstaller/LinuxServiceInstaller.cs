@@ -302,25 +302,46 @@ public sealed class LinuxServiceInstaller : InstallerBase
             return await LogErrorAndSendMessageFromError(error, cancellationToken);
         }
 
-        string checkedDotnetRunner = checkedDotnetRunnerResult.Value;
+        return CreateServiceFileText(projectName, serviceDescription, installFolderPath, serviceUserName,
+            checkedDotnetRunnerResult.Value, serviceDescriptionSignature, projectDescription);
+    }
 
+    //systemd unit-ის ტექსტი. თუ სერვისი root-ით არ მუშაობს, მის ლოგისა და მონაცემების ფოლდერებს (<Project>/<Env>
+    //ფოლდერები /var/log-სა და /var/lib-ში) systemd ყოველ გაშვებაზე ქმნის და სერვისის მომხმარებელს გადასცემს
+    //(LogsDirectory=, StateDirectory=), რადგან ამ მომხმარებელს მათი შექმნა არ შეუძლია. root-ის სერვისის unit უცვლელია:
+    //root ფოლდერებს თვითონ ქმნის
+    internal static string CreateServiceFileText(string projectName, string serviceEnvName, string installFolderPath,
+        string serviceUserName, string dotnetRunner, string? serviceDescriptionSignature, string? projectDescription)
+    {
         string mainDllFileName = Path.Combine(installFolderPath, $"{projectName}.dll");
-        string syslogIdentifier = serviceDescription.Replace(".", string.Empty);
+        string syslogIdentifier = serviceEnvName.Replace(".", string.Empty);
+        string dataFolders = string.Empty;
+        if (LinuxServiceDataFolders.AreCreatedBySystemd(serviceUserName))
+        {
+            string folderName = LinuxServiceDataFolders.GetFolderName(projectName, serviceEnvName);
+            dataFolders = $"""
+                           LogsDirectory={folderName}
+                           LogsDirectoryMode=0750
+                           StateDirectory={folderName}
+                           StateDirectoryMode=0700
+
+                           """;
+        }
 
         return $"""
                 [Unit]
-                Description={serviceDescription} service {serviceDescriptionSignature ?? string.Empty} {projectDescription ?? string.Empty}
+                Description={serviceEnvName} service {serviceDescriptionSignature ?? string.Empty} {projectDescription ?? string.Empty}
 
                 [Service]
                 WorkingDirectory={installFolderPath}
-                ExecStart={checkedDotnetRunner} {mainDllFileName}
+                ExecStart={dotnetRunner} {mainDllFileName}
                 Restart=always
                 # Restart service after 10 seconds if the dotnet service crashes:
                 RestartSec=10
                 KillSignal=SIGINT
                 SyslogIdentifier={syslogIdentifier}
                 User={serviceUserName}
-                Environment=ASPNETCORE_ENVIRONMENT=Production
+                {dataFolders}Environment=ASPNETCORE_ENVIRONMENT=Production
                 Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
 
                 [Install]
@@ -529,6 +550,47 @@ public sealed class LinuxServiceInstaller : InstallerBase
 
         await LogInfoAndSendMessage("Only root can change the folders of service user {0}", serviceUserName,
             cancellationToken);
+        return Result.Success();
+    }
+
+    //LogsDirectory=-სა და StateDirectory=-ს systemd root-ით ასრულებს: <Env> ფოლდერის ადგილას მდგარ symlink-ს მიჰყვება და
+    //მის სამიზნეს რეკურსიულად სერვისის მომხმარებელს გადასცემს. ამიტომ, თუ ამ ფოლდერებს systemd ქმნის, მათი მშობლები
+    //(/var/log/<Project>, /var/lib/<Project>) ნამდვილი ფოლდერები უნდა იყოს, root-ს უნდა ეკუთვნოდეს და ჯგუფსა და სხვებს მათში
+    //ჩაწერა არ უნდა შეეძლოთ. სხვაგვარად სერვისის მომხმარებელი <Env>-ს symlink-ით ჩაანაცვლებდა და root-ის ნებისმიერ ფოლდერს
+    //დაისაკუთრებდა. მათში შესვლა სხვებსაც უნდა შეეძლოთ, თორემ სერვისი თავის ფოლდერს ვერ მიწვდება. არარსებულ მშობელს
+    //systemd თვითონ ქმნის 755 root:root-ით. ინსტალერი მშობლებს თვითონ არ ასწორებს
+    protected override async ValueTask<Result> CheckServiceDataFoldersParentsAreProtected(string projectName,
+        string serviceUserName, CancellationToken cancellationToken = default)
+    {
+        if (!LinuxServiceDataFolders.AreCreatedBySystemd(serviceUserName))
+        {
+            return Result.Success();
+        }
+
+        List<string> folders = LinuxServiceDataFolders.GetParentFolders(projectName)
+            .Where(folder => Directory.Exists(folder) || File.Exists(folder)).ToList();
+        if (folders.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        Result<(string, int)> statResult = StShared.RunProcessWithOutput(UseConsole, _logger, "stat",
+            LinuxServiceFilesProtection.GetStatArguments(folders));
+        if (statResult.IsFailure)
+        {
+            Error error = await LogErrorAndSendMessageFromError(
+                LinuxServiceInstallerErrors.DataFoldersParentsCanNotBeChecked, cancellationToken);
+            return Result.CreateValidationError([.. statResult.Error.ToErrorArray(), error]);
+        }
+
+        string? unprotectedFolder =
+            LinuxServiceFilesProtection.FindUnprotectedFolder(folders, statResult.Value.Item1, true);
+        if (unprotectedFolder is not null)
+        {
+            return await LogErrorAndSendMessageFromError(
+                LinuxServiceInstallerErrors.DataFolderParentIsNotProtected(unprotectedFolder), cancellationToken);
+        }
+
         return Result.Success();
     }
 
