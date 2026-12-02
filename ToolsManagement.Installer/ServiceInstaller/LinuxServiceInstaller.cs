@@ -534,14 +534,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
             LinuxServiceFilesProtection.GetStatArguments(folders));
         if (statResult.IsFailure)
         {
-            Error error =
-                await LogErrorAndSendMessageFromError(LinuxServiceInstallerErrors.FoldersCanNotBeChecked,
-                    cancellationToken);
+            Error error = await LogErrorAndSendMessageFromError(LinuxServiceInstallerErrors.FoldersCanNotBeChecked,
+                cancellationToken);
             return Result.CreateValidationError([.. statResult.Error.ToErrorArray(), error]);
         }
 
-        string? unprotectedFolder =
-            LinuxServiceFilesProtection.FindUnprotectedFolder(folders, statResult.Value.Item1);
+        string? unprotectedFolder = LinuxServiceFilesProtection.FindUnprotectedFolder(folders, statResult.Value.Item1);
         if (unprotectedFolder is not null)
         {
             return await LogErrorAndSendMessageFromError(
@@ -627,8 +625,7 @@ public sealed class LinuxServiceInstaller : InstallerBase
     {
         await LogInfoAndSendMessage("{0} {1}, so it is given to root (root:root 755)", folder, reason,
             cancellationToken);
-        foreach ((string program, string arguments) in
-                 LinuxServiceDataFolders.GetRootOnlyParentFolderCommands(folder))
+        foreach ((string program, string arguments) in LinuxServiceDataFolders.GetRootOnlyParentFolderCommands(folder))
         {
             if (StShared.RunProcess(UseConsole, _logger, program, arguments).IsFailure)
             {

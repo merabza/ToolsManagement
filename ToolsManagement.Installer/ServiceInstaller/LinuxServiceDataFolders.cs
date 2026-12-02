@@ -33,8 +33,7 @@ internal static class LinuxServiceDataFolders
 
     //მშობელი ფოლდერის ის მდგომარეობა, რომელსაც systemd ქმნის: root:root 755. მხოლოდ თვითონ ფოლდერი (-R არა), რადგან
     //<Env> ფოლდერს და მის შიგთავსს systemd ყოველ გაშვებაზე სერვისის მომხმარებელს გადასცემს. chown -h symlink-ს არ მიჰყვება
-    public static IReadOnlyList<(string Program, string Arguments)> GetRootOnlyParentFolderCommands(
-        string parentFolder)
+    public static IReadOnlyList<(string Program, string Arguments)> GetRootOnlyParentFolderCommands(string parentFolder)
     {
         return [("chown", $"-h root:root \"{parentFolder}\""), ("chmod", $"755 \"{parentFolder}\"")];
     }

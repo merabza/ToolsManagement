@@ -30,8 +30,8 @@ internal static class OwnerOnlyTextFile
     {
         if (OperatingSystem.IsWindows())
         {
-            return FileSystemAclExtensions.Create(new FileInfo(filePath), FileMode.CreateNew, FileSystemRights.Write,
-                FileShare.Read, BufferSize, FileOptions.None, CreateSystemAndAdministratorsOnlySecurity());
+            return new FileInfo(filePath).Create(FileMode.CreateNew, FileSystemRights.Write, FileShare.Read, BufferSize,
+                FileOptions.None, CreateSystemAndAdministratorsOnlySecurity());
         }
 
         var options = new FileStreamOptions

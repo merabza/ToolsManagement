@@ -12,17 +12,19 @@ public static class LinuxServiceInstallerErrors
     public static Error WhichDotnetError =>
         Error.Problem(nameof(WhichDotnetError), "Which Dotnet finished with Errors");
 
-    public static Error FoldersCanNotBeChecked => Error.Problem(nameof(FoldersCanNotBeChecked),
-        "Owners and permissions of the work folder, the project folder and their parent folders can not be checked");
+    public static Error FoldersCanNotBeChecked =>
+        Error.Problem(nameof(FoldersCanNotBeChecked),
+            "Owners and permissions of the work folder, the project folder and their parent folders can not be checked");
+
+    public static Error DataFoldersParentsCanNotBeChecked =>
+        Error.Problem(nameof(DataFoldersParentsCanNotBeChecked),
+            "Owners and permissions of the parent folders of the service log and data folders can not be checked");
 
     public static Error FolderIsNotProtected(string problem)
     {
         return Error.Problem(nameof(FolderIsNotProtected),
             $"{problem}: a service that does not run as the files user is installed only when root alone can change the work folder, the project folder and all their parent folders");
     }
-
-    public static Error DataFoldersParentsCanNotBeChecked => Error.Problem(nameof(DataFoldersParentsCanNotBeChecked),
-        "Owners and permissions of the parent folders of the service log and data folders can not be checked");
 
     public static Error DataFolderParentIsNotProtected(string problem)
     {
