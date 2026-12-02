@@ -87,9 +87,7 @@ internal static class LinuxServiceFilesProtection
     //და ჯგუფს და სხვებს მასში ჩაწერა არ შეუძლიათ, ხოლო თუ othersMustEnter, სხვებს მასში შესვლა (x) შეუძლიათ
     public static string? GetUnprotectedFolderReason(string statLine, bool othersMustEnter = false)
     {
-        string[] parts = statLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 2 || !parts[0].All(char.IsAsciiDigit) || !int.TryParse(parts[1],
-                NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int rawMode))
+        if (!TryParseStatLine(statLine, out string owner, out int rawMode))
         {
             return $"has unexpected stat output '{statLine}'";
         }
@@ -105,9 +103,9 @@ internal static class LinuxServiceFilesProtection
             return "is not a folder";
         }
 
-        if (parts[0] != "0")
+        if (owner != "0")
         {
-            return $"is owned by uid {parts[0]}, not by root";
+            return $"is owned by uid {owner}, not by root";
         }
 
         if (((UnixFileMode)rawMode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) != UnixFileMode.None)
@@ -121,5 +119,20 @@ internal static class LinuxServiceFilesProtection
         }
 
         return null;
+    }
+
+    //stat-ის ერთი სტრიქონი "<uid> <raw mode>" ნამდვილ ფოლდერს აღწერს (არა symlink-ს და არა ფაილს)
+    public static bool IsRealFolder(string statLine)
+    {
+        return TryParseStatLine(statLine, out _, out int rawMode) && (rawMode & FileTypeMask) == DirectoryType;
+    }
+
+    private static bool TryParseStatLine(string statLine, out string owner, out int rawMode)
+    {
+        string[] parts = statLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        owner = parts.Length > 0 ? parts[0] : string.Empty;
+        rawMode = 0;
+        return parts.Length == 2 && parts[0].All(char.IsAsciiDigit) && int.TryParse(parts[1],
+            NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out rawMode);
     }
 }

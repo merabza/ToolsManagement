@@ -107,7 +107,7 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
         Assert.Equal(newAppSettings, await File.ReadAllTextAsync(_appSettingsFileFullPath));
         Assert.Equal([
             $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} svcuser merab",
-            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} svcuser",
+            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} {EnvironmentName} svcuser",
             $"ChangeServiceFolderOwner {_projectInstallFullPathWithEnv} svcuser",
             $"ChangeFolderOwner {_projectInstallFullPathWithEnv} merab:merab",
             $"ChangeSettingsFileOwnerToServiceUser {_appSettingsFileFullPath} svcuser", "RegisterService svcuser",
@@ -131,7 +131,7 @@ public sealed class InstallerBaseSettingsFileTests : IDisposable
         Assert.Equal("{}", await File.ReadAllTextAsync(_appSettingsFileFullPath));
         Assert.Equal([
             $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} svcuser merab",
-            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} svcuser",
+            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} {EnvironmentName} svcuser",
             $"ChangeServiceFolderOwner {_projectInstallFullPathWithEnv} svcuser",
             $"ChangeFolderOwner {_projectInstallFullPathWithEnv} merab:merab", "RegisterService svcuser",
             "StartService"

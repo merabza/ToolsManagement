@@ -73,10 +73,10 @@ internal sealed class FakeInstaller : InstallerBase
     }
 
     protected override ValueTask<Result> CheckServiceDataFoldersParentsAreProtected(string projectName,
-        string serviceUserName, CancellationToken cancellationToken = default)
+        string environmentName, string serviceUserName, CancellationToken cancellationToken = default)
     {
         return ValueTask.FromResult(Record(CheckServiceDataFoldersParentsAreProtectedStep,
-            $"{projectName} {serviceUserName}"));
+            $"{projectName} {environmentName} {serviceUserName}"));
     }
 
     //ჩანაწერის შემდეგ საბაზო მეთოდიც სრულდება, რომ ტესტებმა ნაგულისხმევი ქცევაც შეამოწმონ

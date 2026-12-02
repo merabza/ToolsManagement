@@ -30,6 +30,12 @@ public static class LinuxServiceInstallerErrors
             $"{problem}: systemd creates the log and data folders of a service that does not run as root, so a service is installed only when their parent folders are real folders that root alone can change and everyone can enter");
     }
 
+    public static Error DataFolderParentCanNotBeProtected(string folder)
+    {
+        return Error.Problem(nameof(DataFolderParentCanNotBeProtected),
+            $"{folder} can not be given to root (root:root 755) or the entry in place of its environment folder can not be removed");
+    }
+
     public static Error ServiceCanNotBeEnabled(string serviceEnvName)
     {
         return Error.Problem(nameof(ServiceCanNotBeEnabled), $"Service {serviceEnvName} is not enabled");

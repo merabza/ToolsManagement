@@ -54,7 +54,7 @@ public sealed class InstallerBaseFolderDeletionTests : IDisposable
         Assert.True(result.IsSuccess);
         Assert.Equal([
             $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} merab merab",
-            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} merab",
+            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} {EnvironmentName} merab",
             $"DeleteFolderRecursively {_extractedFilesFolder}", "StopService",
             $"DeleteFolderRecursively {_projectInstallFullPathWithEnv}",
             $"ChangeServiceFolderOwner {_projectInstallFullPathWithEnv} merab",
@@ -124,7 +124,7 @@ public sealed class InstallerBaseFolderDeletionTests : IDisposable
         Assert.Equal("DeleteFolderRecursively failed", exception.Message);
         Assert.Equal([
             $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} merab merab",
-            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} merab",
+            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} {EnvironmentName} merab",
             $"DeleteFolderRecursively {_extractedFilesFolder}"
         ], installer.Calls);
         Assert.True(File.Exists(Path.Combine(_installWorkFolder, ArchiveFileName)));

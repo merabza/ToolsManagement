@@ -76,7 +76,7 @@ public sealed class InstallerBaseServiceFolderTests : IDisposable
         Assert.Equal(InstallerErrors.FolderOwnerCanNotBeChanged(_projectInstallFullPathWithEnv), result.Error);
         Assert.Equal([
             $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} root merab",
-            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} root",
+            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} {EnvironmentName} root",
             $"ChangeServiceFolderOwner {_projectInstallFullPathWithEnv} root"
         ], installer.Calls);
     }
@@ -103,7 +103,7 @@ public sealed class InstallerBaseServiceFolderTests : IDisposable
             result.Error);
         Assert.Equal([
             $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} merab merab",
-            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} merab"
+            $"CheckServiceDataFoldersParentsAreProtected {ProjectName} {EnvironmentName} merab"
         ], installer.Calls);
         Assert.True(File.Exists(Path.Combine(_installWorkFolder, ArchiveFileName)));
         Assert.Equal("installed", await File.ReadAllTextAsync(installedFileFullPath));

@@ -105,10 +105,10 @@ public /*open*/ abstract class InstallerBase : MessageLogger
     }
 
     //სერვისის ინსტალაციის დაწყებამდე: თუ სერვისის ლოგისა და მონაცემების ფოლდერებს სისტემა ქმნის (Linux-ზე systemd, როცა
-    //სერვისი root-ით არ მუშაობს), მათ მშობლებს სერვისის მომხმარებელი ვერ უნდა ცვლიდეს. ნაგულისხმევად არაფერს ამოწმებს
-    //(Windows)
+    //სერვისი root-ით არ მუშაობს), მათ მშობლებს სერვისის მომხმარებელი ვერ უნდა ცვლიდეს (Linux-ზე ასეთ მშობელს ინსტალერი
+    //თვითონ ასწორებს). ნაგულისხმევად არაფერს ამოწმებს (Windows)
     protected virtual ValueTask<Result> CheckServiceDataFoldersParentsAreProtected(string projectName,
-        string serviceUserName, CancellationToken cancellationToken = default)
+        string environmentName, string serviceUserName, CancellationToken cancellationToken = default)
     {
         return ValueTask.FromResult(Result.Success());
     }
@@ -330,9 +330,9 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         }
 
         //თუ სერვისის ლოგისა და მონაცემების ფოლდერებს სისტემა ქმნის, შევამოწმოთ, რომ მათ მშობლებს სერვისის მომხმარებელი
-        //ვერ შეცვლის. თუ ასე არ არის, ინსტალაცია არ იწყება და გაშვებულ სერვისს არ ვეხებით
-        Result checkDataFoldersResult =
-            await CheckServiceDataFoldersParentsAreProtected(projectName, serviceUserName, cancellationToken);
+        //ვერ შეცვლის. თუ ასე არ არის და ვერც გასწორდა, ინსტალაცია არ იწყება და გაშვებულ სერვისს არ ვეხებით
+        Result checkDataFoldersResult = await CheckServiceDataFoldersParentsAreProtected(projectName,
+            environmentName, serviceUserName, cancellationToken);
         if (checkDataFoldersResult.IsFailure)
         {
             return checkDataFoldersResult.Error;

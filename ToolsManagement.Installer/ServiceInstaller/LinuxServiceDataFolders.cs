@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 
 namespace ToolsManagement.Installer.ServiceInstaller;
 
@@ -28,5 +29,32 @@ internal static class LinuxServiceDataFolders
     public static IReadOnlyList<string> GetParentFolders(string projectName)
     {
         return [$"{LogsFolder}/{projectName}", $"{StateFolder}/{projectName}"];
+    }
+
+    //მშობელი ფოლდერის ის მდგომარეობა, რომელსაც systemd ქმნის: root:root 755. მხოლოდ თვითონ ფოლდერი (-R არა), რადგან
+    //<Env> ფოლდერს და მის შიგთავსს systemd ყოველ გაშვებაზე სერვისის მომხმარებელს გადასცემს. chown -h symlink-ს არ მიჰყვება
+    public static IReadOnlyList<(string Program, string Arguments)> GetRootOnlyParentFolderCommands(
+        string parentFolder)
+    {
+        return [("chown", $"-h root:root \"{parentFolder}\""), ("chmod", $"755 \"{parentFolder}\"")];
+    }
+
+    //<Env> ფოლდერი მშობელში: /var/log/<Project>/<Env>
+    public static string GetEnvFolder(string parentFolder, string environmentName)
+    {
+        return $"{parentFolder}/{environmentName}";
+    }
+
+    //<Env>-ის ადგილას მდგარი ჩანაწერი, რომელიც ნამდვილი ფოლდერი არ არის (symlink ან ფაილი), უნდა წაიშალოს: systemd
+    //symlink-ს მიჰყვება და მის სამიზნეს სერვისის მომხმარებელს გადასცემს
+    public static bool MustBeRemoved(FileAttributes attributes)
+    {
+        return (attributes & FileAttributes.ReparsePoint) != 0 || (attributes & FileAttributes.Directory) == 0;
+    }
+
+    //ჩანაწერის წაშლა: rm symlink-ს არ მიჰყვება და თვითონ მას შლის; --: გზა ოფციად არ აღიქმება
+    public static (string Program, string Arguments) GetRemoveEntryCommand(string path)
+    {
+        return ("rm", $"-f -- \"{path}\"");
     }
 }

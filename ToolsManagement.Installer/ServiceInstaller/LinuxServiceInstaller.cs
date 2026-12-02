@@ -558,9 +558,11 @@ public sealed class LinuxServiceInstaller : InstallerBase
     //(/var/log/<Project>, /var/lib/<Project>) ნამდვილი ფოლდერები უნდა იყოს, root-ს უნდა ეკუთვნოდეს და ჯგუფსა და სხვებს მათში
     //ჩაწერა არ უნდა შეეძლოთ. სხვაგვარად სერვისის მომხმარებელი <Env>-ს symlink-ით ჩაანაცვლებდა და root-ის ნებისმიერ ფოლდერს
     //დაისაკუთრებდა. მათში შესვლა სხვებსაც უნდა შეეძლოთ, თორემ სერვისი თავის ფოლდერს ვერ მიწვდება. არარსებულ მშობელს
-    //systemd თვითონ ქმნის 755 root:root-ით. ინსტალერი მშობლებს თვითონ არ ასწორებს
+    //systemd თვითონ ქმნის 755 root:root-ით. ნამდვილ ფოლდერს, რომელიც ამ პირობებს არ აკმაყოფილებს (მაგ. ძველი ინსტალაციის
+    //merab-ის ფოლდერი), ინსტალერი თვითონ ასწორებს (იხ. GiveDataFolderParentToRoot). symlink-ს ან ფაილს არ ეხება: ის
+    //შემთხვევით არ ჩნდება, ამიტომ ინსტალაცია ჩერდება
     protected override async ValueTask<Result> CheckServiceDataFoldersParentsAreProtected(string projectName,
-        string serviceUserName, CancellationToken cancellationToken = default)
+        string environmentName, string serviceUserName, CancellationToken cancellationToken = default)
     {
         if (!LinuxServiceDataFolders.AreCreatedBySystemd(serviceUserName))
         {
@@ -569,29 +571,108 @@ public sealed class LinuxServiceInstaller : InstallerBase
 
         List<string> folders = LinuxServiceDataFolders.GetParentFolders(projectName)
             .Where(folder => Directory.Exists(folder) || File.Exists(folder)).ToList();
-        if (folders.Count == 0)
+        foreach (string folder in folders)
+        {
+            Result<string> statLineResult = await GetDataFolderParentStatLine(folder, cancellationToken);
+            if (statLineResult.IsFailure)
+            {
+                return statLineResult.Error;
+            }
+
+            string statLine = statLineResult.Value;
+            string? reason = LinuxServiceFilesProtection.GetUnprotectedFolderReason(statLine, true);
+            if (reason is null)
+            {
+                continue;
+            }
+
+            if (!LinuxServiceFilesProtection.IsRealFolder(statLine))
+            {
+                return await LogErrorAndSendMessageFromError(
+                    LinuxServiceInstallerErrors.DataFolderParentIsNotProtected($"{folder} {reason}"),
+                    cancellationToken);
+            }
+
+            Result giveResult = await GiveDataFolderParentToRoot(folder, environmentName, reason, cancellationToken);
+            if (giveResult.IsFailure)
+            {
+                return giveResult;
+            }
+        }
+
+        return Result.Success();
+    }
+
+    private async ValueTask<Result<string>> GetDataFolderParentStatLine(string folder,
+        CancellationToken cancellationToken)
+    {
+        Result<(string, int)> statResult = StShared.RunProcessWithOutput(UseConsole, _logger, "stat",
+            LinuxServiceFilesProtection.GetStatArguments([folder]));
+        if (statResult.IsSuccess)
+        {
+            return statResult.Value.Item1.Trim();
+        }
+
+        Error error = await LogErrorAndSendMessageFromError(
+            LinuxServiceInstallerErrors.DataFoldersParentsCanNotBeChecked, cancellationToken);
+        return Result.CreateValidationError([.. statResult.Error.ToErrorArray(), error]);
+    }
+
+    //მშობელი ფოლდერი root:root 755 ხდება, როგორსაც systemd ქმნის. ამის შემდეგ მასში სერვისის მომხმარებელი ვეღარაფერს
+    //ცვლის, ხოლო თვითონ ფოლდერს ვერ ჩაანაცვლებს, რადგან /var/log და /var/lib root-ს ეკუთვნის. მანამდე კი მას <Env>-ის
+    //ადგილას symlink-ის ჩადება შეეძლო, ამიტომ ასეთი ჩანაწერი (ან ფაილი) იშლება და <Env>-ს systemd ხელახლა ქმნის.
+    //ნამდვილ <Env> ფოლდერს და ძველ ლოგებს არ ვეხებით. ბოლოს მშობელი თავიდან მოწმდება
+    private async ValueTask<Result> GiveDataFolderParentToRoot(string folder, string environmentName, string reason,
+        CancellationToken cancellationToken)
+    {
+        await LogInfoAndSendMessage("{0} {1}, so it is given to root (root:root 755)", folder, reason,
+            cancellationToken);
+        foreach ((string program, string arguments) in
+                 LinuxServiceDataFolders.GetRootOnlyParentFolderCommands(folder))
+        {
+            if (StShared.RunProcess(UseConsole, _logger, program, arguments).IsFailure)
+            {
+                return await LogErrorAndSendMessageFromError(
+                    LinuxServiceInstallerErrors.DataFolderParentCanNotBeProtected(folder), cancellationToken);
+            }
+        }
+
+        var enumerationOptions = new EnumerationOptions
+        {
+            MatchCasing = MatchCasing.CaseSensitive,
+            MatchType = MatchType.Simple,
+            RecurseSubdirectories = false,
+            AttributesToSkip = 0
+        };
+        FileSystemInfo? envEntry = new DirectoryInfo(folder)
+            .EnumerateFileSystemInfos(environmentName, enumerationOptions)
+            .FirstOrDefault(entry => entry.Name == environmentName);
+        if (envEntry is not null && LinuxServiceDataFolders.MustBeRemoved(envEntry.Attributes))
+        {
+            string envFolder = LinuxServiceDataFolders.GetEnvFolder(folder, environmentName);
+            await LogInfoAndSendMessage("{0} is not a real folder, so it is removed", envFolder, cancellationToken);
+            (string program, string arguments) = LinuxServiceDataFolders.GetRemoveEntryCommand(envFolder);
+            if (StShared.RunProcess(UseConsole, _logger, program, arguments).IsFailure)
+            {
+                return await LogErrorAndSendMessageFromError(
+                    LinuxServiceInstallerErrors.DataFolderParentCanNotBeProtected(folder), cancellationToken);
+            }
+        }
+
+        Result<string> statLineResult = await GetDataFolderParentStatLine(folder, cancellationToken);
+        if (statLineResult.IsFailure)
+        {
+            return statLineResult.Error;
+        }
+
+        string? reasonAfter = LinuxServiceFilesProtection.GetUnprotectedFolderReason(statLineResult.Value, true);
+        if (reasonAfter is null)
         {
             return Result.Success();
         }
 
-        Result<(string, int)> statResult = StShared.RunProcessWithOutput(UseConsole, _logger, "stat",
-            LinuxServiceFilesProtection.GetStatArguments(folders));
-        if (statResult.IsFailure)
-        {
-            Error error = await LogErrorAndSendMessageFromError(
-                LinuxServiceInstallerErrors.DataFoldersParentsCanNotBeChecked, cancellationToken);
-            return Result.CreateValidationError([.. statResult.Error.ToErrorArray(), error]);
-        }
-
-        string? unprotectedFolder =
-            LinuxServiceFilesProtection.FindUnprotectedFolder(folders, statResult.Value.Item1, true);
-        if (unprotectedFolder is not null)
-        {
-            return await LogErrorAndSendMessageFromError(
-                LinuxServiceInstallerErrors.DataFolderParentIsNotProtected(unprotectedFolder), cancellationToken);
-        }
-
-        return Result.Success();
+        return await LogErrorAndSendMessageFromError(
+            LinuxServiceInstallerErrors.DataFolderParentIsNotProtected($"{folder} {reasonAfter}"), cancellationToken);
     }
 
     //ძველი ფოლდერი შეიძლება ფაილების მომხმარებელს (merab) ეკუთვნოდეს, ინსტალერი კი root-ით მუშაობს. Directory.Delete

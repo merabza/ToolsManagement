@@ -129,6 +129,27 @@ public sealed class LinuxServiceFilesProtectionTests
         Assert.Equal($"has unexpected stat output '{statLine}'", reason);
     }
 
+    [Theory]
+    //drwxr-x--- merab:adm, მაგალითად riga-ს ძველი /var/log/AppGanmartebaGe
+    [InlineData("1000 41e8", true)]
+    //drwxr-xr-x root
+    [InlineData("0 41ed", true)]
+    //lrwxrwxrwx
+    [InlineData("1000 a1ff", false)]
+    //-rw-r--r--
+    [InlineData("1000 81a4", false)]
+    [InlineData("", false)]
+    [InlineData("root 41ed", false)]
+    [InlineData("0 drwx", false)]
+    public void IsRealFolder_ReturnsTrueOnlyForFolder(string statLine, bool expected)
+    {
+        // Act
+        bool isRealFolder = LinuxServiceFilesProtection.IsRealFolder(statLine);
+
+        // Assert
+        Assert.Equal(expected, isRealFolder);
+    }
+
     [Fact]
     public void FindUnprotectedFolder_AllFoldersProtected_ReturnsNull()
     {
