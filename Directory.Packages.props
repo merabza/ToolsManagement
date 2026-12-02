@@ -4,12 +4,12 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="ConnectionTools.ConnectTools" Version="1.0.9831.30328" />
-    <PackageVersion Include="ConnectionTools.CToolsFactory" Version="1.0.9831.30328" />
-    <PackageVersion Include="DatabaseTools.DbToolsFactory" Version="1.0.9831.30371" />
+    <PackageVersion Include="ConnectionTools.ConnectTools" Version="1.0.9832.25797" />
+    <PackageVersion Include="ConnectionTools.CToolsFactory" Version="1.0.9832.25797" />
+    <PackageVersion Include="DatabaseTools.DbToolsFactory" Version="1.0.9832.25843" />
     <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.6" />
-    <PackageVersion Include="ParametersManagement.LibDatabaseParameters" Version="1.0.9831.30410" />
-    <PackageVersion Include="ParametersManagement.LibFileParameters" Version="1.0.9831.30410" />
+    <PackageVersion Include="ParametersManagement.LibDatabaseParameters" Version="1.0.9832.25885" />
+    <PackageVersion Include="ParametersManagement.LibFileParameters" Version="1.0.9832.25885" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <PackageVersion Include="OneOf" Version="3.0.271" />
@@ -26,11 +26,11 @@
     <PackageVersion Include="System.ServiceProcess.ServiceController" Version="11.0.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageVersion Include="Moq" Version="4.21.0" />
-    <PackageVersion Include="SystemTools.BackgroundTasks" Version="1.0.9830.30861" />
-    <PackageVersion Include="SystemTools.SharedKernel" Version="1.0.9830.30861" />
-    <PackageVersion Include="SystemTools.SystemToolsShared" Version="1.0.9830.30861" />
-    <PackageVersion Include="WebAgentContracts.WebAgentDatabasesApiContracts" Version="1.0.9831.30477" />
-    <PackageVersion Include="WebAgentContracts.WebAgentProjectsApiContracts" Version="1.0.9831.30477" />
+    <PackageVersion Include="SystemTools.BackgroundTasks" Version="1.0.9832.25741" />
+    <PackageVersion Include="SystemTools.SharedKernel" Version="1.0.9832.25741" />
+    <PackageVersion Include="SystemTools.SystemToolsShared" Version="1.0.9832.25741" />
+    <PackageVersion Include="WebAgentContracts.WebAgentDatabasesApiContracts" Version="1.0.9832.25946" />
+    <PackageVersion Include="WebAgentContracts.WebAgentProjectsApiContracts" Version="1.0.9832.25946" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
   </ItemGroup>
