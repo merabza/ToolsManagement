@@ -2,6 +2,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using SystemTools.SharedKernel;
+using WebAgentContracts.WebAgentProjectsApiContracts.V1.Responses;
 
 namespace ToolsManagement.Installer.ProjectManagers;
 
@@ -23,4 +24,9 @@ public interface IIProjectsManagerWithFileStorage // : IDisposable
     //Update Html: გაცვლის ფაილსაცავიდან html არქივის ჩამოტვირთვა და htmlDeployFolder-ში სრული სარკით გაშლა
     ValueTask<Result> UpdateHtml(string projectName, string environmentName, string htmlDeployFolder,
         string archiveDateMask, string archiveExtension, CancellationToken cancellationToken = default);
+
+    //Download Html: htmlDeployFolder-ის შიგთავსის დაარქივება და გაცვლის ფაილსაცავში ატვირთვა; ბრუნდება არქივის სახელი
+    ValueTask<Result<HtmlArchiveFileParameters>> DownloadHtml(string projectName, string environmentName,
+        string htmlDeployFolder, string archiveDateMask, string archiveExtension, string uploadTempExtension,
+        CancellationToken cancellationToken = default);
 }

@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SystemTools.SharedKernel;
 using WebAgentContracts.WebAgentProjectsApiContracts;
+using WebAgentContracts.WebAgentProjectsApiContracts.V1.Responses;
 
 namespace ToolsManagement.Installer.ProjectManagers;
 
@@ -48,5 +49,13 @@ public sealed class ProjectsManagerRemoteWithFileStorage : IIProjectsManagerWith
     {
         return _projectsApiClient.UpdateHtml(projectName, environmentName, htmlDeployFolder, archiveDateMask,
             archiveExtension, cancellationToken);
+    }
+
+    public async ValueTask<Result<HtmlArchiveFileParameters>> DownloadHtml(string projectName,
+        string environmentName, string htmlDeployFolder, string archiveDateMask, string archiveExtension,
+        string uploadTempExtension, CancellationToken cancellationToken = default)
+    {
+        return await _projectsApiClient.DownloadHtml(projectName, environmentName, htmlDeployFolder,
+            archiveDateMask, archiveExtension, uploadTempExtension, cancellationToken);
     }
 }
