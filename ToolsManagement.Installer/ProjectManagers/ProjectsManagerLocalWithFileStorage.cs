@@ -8,6 +8,7 @@ using SystemTools.SystemToolsShared;
 using ToolsManagement.Installer.Domain;
 using ToolsManagement.Installer.Errors;
 using ToolsManagement.Installer.Html;
+using WebAgentContracts.WebAgentProjectsApiContracts.V1.Responses;
 
 // ReSharper disable ConvertToPrimaryConstructor
 
@@ -118,5 +119,20 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
             _messagesDataManager, _userName);
         return await htmlUpdater.UpdateHtml(projectName, environmentName, htmlDeployFolder, archiveDateMask,
             archiveExtension, cancellationToken);
+    }
+
+    public async ValueTask<Result<HtmlArchiveFileParameters>> DownloadHtml(string projectName,
+        string environmentName, string htmlDeployFolder, string archiveDateMask, string archiveExtension,
+        string uploadTempExtension, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_localInstallerSettings.InstallerWorkFolder))
+        {
+            return ApplicationUpdaterErrors.InstallerWorkFolderIsEmpty;
+        }
+
+        var htmlDownloader = new HtmlDownloader(_logger, _useConsole, _fileStorageForUpload,
+            _localInstallerSettings.InstallerWorkFolder, _messagesDataManager, _userName);
+        return await htmlDownloader.CreateAndUploadArchive(projectName, environmentName, htmlDeployFolder,
+            archiveDateMask, archiveExtension, uploadTempExtension, cancellationToken);
     }
 }
