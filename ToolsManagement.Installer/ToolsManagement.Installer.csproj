@@ -14,11 +14,11 @@
         <PackageReference Include="System.ServiceProcess.ServiceController" />
         <PackageReference Include="SystemTools.BackgroundTasks" />
         <PackageReference Include="SystemTools.SystemToolsShared" />
-        <PackageReference Include="WebAgentContracts.WebAgentProjectsApiContracts" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\ToolsManagement.FileManagersMain\ToolsManagement.FileManagersMain.csproj" />
+        <ProjectReference Include="..\..\WebAgentContracts\WebAgentContracts.WebAgentProjectsApiContracts\WebAgentContracts.WebAgentProjectsApiContracts.csproj" />
     </ItemGroup>
 
     <ItemGroup>

@@ -42,4 +42,11 @@ public sealed class ProjectsManagerRemoteWithFileStorage : IIProjectsManagerWith
             serviceDescriptionSignature, projectDescription, portsToOpen, cancellationToken);
         //return ValueTask.FromResult(Result.Success(string.Empty));
     }
+
+    public ValueTask<Result> UpdateHtml(string projectName, string environmentName, string htmlDeployFolder,
+        string archiveDateMask, string archiveExtension, CancellationToken cancellationToken = default)
+    {
+        return _projectsApiClient.UpdateHtml(projectName, environmentName, htmlDeployFolder, archiveDateMask,
+            archiveExtension, cancellationToken);
+    }
 }

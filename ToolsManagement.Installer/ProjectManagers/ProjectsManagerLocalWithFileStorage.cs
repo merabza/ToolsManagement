@@ -7,6 +7,7 @@ using SystemTools.SharedKernel;
 using SystemTools.SystemToolsShared;
 using ToolsManagement.Installer.Domain;
 using ToolsManagement.Installer.Errors;
+using ToolsManagement.Installer.Html;
 
 // ReSharper disable ConvertToPrimaryConstructor
 
@@ -97,5 +98,25 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
             projectName, environmentName, serviceUserName, appSettingsFileName, serviceDescriptionSignature,
             projectDescription, portsToOpen, cancellationToken);
         return updateServiceWithParametersResult;
+    }
+
+    public async ValueTask<Result> UpdateHtml(string projectName, string environmentName, string htmlDeployFolder,
+        string archiveDateMask, string archiveExtension, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_localInstallerSettings.InstallerWorkFolder))
+        {
+            return ApplicationUpdaterErrors.InstallerWorkFolderIsEmpty;
+        }
+
+        if (string.IsNullOrWhiteSpace(_localInstallerSettings.DownloadTempExtension))
+        {
+            return ApplicationUpdaterErrors.DownloadTempExtensionIsEmpty;
+        }
+
+        var htmlUpdater = new HtmlUpdater(_logger, _useConsole, _fileStorageForUpload,
+            _localInstallerSettings.InstallerWorkFolder, _localInstallerSettings.DownloadTempExtension,
+            _messagesDataManager, _userName);
+        return await htmlUpdater.UpdateHtml(projectName, environmentName, htmlDeployFolder, archiveDateMask,
+            archiveExtension, cancellationToken);
     }
 }
