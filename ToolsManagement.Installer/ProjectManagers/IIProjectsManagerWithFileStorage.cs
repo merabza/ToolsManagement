@@ -19,4 +19,8 @@ public interface IIProjectsManagerWithFileStorage // : IDisposable
         string parametersFileDateMask, string parametersFileExtension, string? serviceDescriptionSignature,
         string? projectDescription, IReadOnlyCollection<int> portsToOpen,
         CancellationToken cancellationToken = default);
+
+    //Update Html: გაცვლის ფაილსაცავიდან html არქივის ჩამოტვირთვა და htmlDeployFolder-ში სრული სარკით გაშლა
+    ValueTask<Result> UpdateHtml(string projectName, string environmentName, string htmlDeployFolder,
+        string archiveDateMask, string archiveExtension, CancellationToken cancellationToken = default);
 }
