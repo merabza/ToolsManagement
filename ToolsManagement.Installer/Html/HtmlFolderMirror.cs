@@ -19,14 +19,15 @@ public static class HtmlFolderMirror
 
     private static void MirrorFolder(DirectoryInfo source, DirectoryInfo destination)
     {
-        StringComparer comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        StringComparer comparer =
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         Dictionary<string, FileSystemInfo> sourceItems =
             source.EnumerateFileSystemInfos().ToDictionary(x => x.Name, comparer);
 
         foreach (FileSystemInfo item in destination.EnumerateFileSystemInfos().ToList())
         {
-            bool keep = sourceItems.TryGetValue(item.Name, out FileSystemInfo? sourceItem) &&
-                        item.LinkTarget is null && IsDirectory(item) == IsDirectory(sourceItem);
+            bool keep = sourceItems.TryGetValue(item.Name, out FileSystemInfo? sourceItem) && item.LinkTarget is null &&
+                        IsDirectory(item) == IsDirectory(sourceItem);
             if (!keep)
             {
                 Delete(item);

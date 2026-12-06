@@ -1,7 +1,6 @@
 ﻿using System;
 using System.IO;
 using System.IO.Compression;
-using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,9 +27,9 @@ public sealed partial class HtmlUpdater : MessageLogger
     private readonly ILogger _logger;
 
     // ReSharper disable once ConvertToPrimaryConstructor
-    public HtmlUpdater(ILogger logger, bool useConsole, FileStorageData exchangeFileStorage,
-        string installerWorkFolder, string downloadTempExtension, IMessagesDataManager? messagesDataManager,
-        string? userName) : base(logger, messagesDataManager, userName, useConsole)
+    public HtmlUpdater(ILogger logger, bool useConsole, FileStorageData exchangeFileStorage, string installerWorkFolder,
+        string downloadTempExtension, IMessagesDataManager? messagesDataManager, string? userName) : base(logger,
+        messagesDataManager, userName, useConsole)
     {
         _logger = logger;
         _exchangeFileStorage = exchangeFileStorage;

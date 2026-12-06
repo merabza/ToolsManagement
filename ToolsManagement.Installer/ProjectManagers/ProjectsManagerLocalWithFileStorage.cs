@@ -121,9 +121,9 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
             archiveExtension, cancellationToken);
     }
 
-    public async ValueTask<Result<HtmlArchiveFileParameters>> DownloadHtml(string projectName,
-        string environmentName, string htmlDeployFolder, string archiveDateMask, string archiveExtension,
-        string uploadTempExtension, CancellationToken cancellationToken = default)
+    public async ValueTask<Result<HtmlArchiveFileParameters>> DownloadHtml(string projectName, string environmentName,
+        string htmlDeployFolder, string archiveDateMask, string archiveExtension, string uploadTempExtension,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_localInstallerSettings.InstallerWorkFolder))
         {

@@ -51,11 +51,11 @@ public sealed class ProjectsManagerRemoteWithFileStorage : IIProjectsManagerWith
             archiveExtension, cancellationToken);
     }
 
-    public async ValueTask<Result<HtmlArchiveFileParameters>> DownloadHtml(string projectName,
-        string environmentName, string htmlDeployFolder, string archiveDateMask, string archiveExtension,
-        string uploadTempExtension, CancellationToken cancellationToken = default)
+    public async ValueTask<Result<HtmlArchiveFileParameters>> DownloadHtml(string projectName, string environmentName,
+        string htmlDeployFolder, string archiveDateMask, string archiveExtension, string uploadTempExtension,
+        CancellationToken cancellationToken = default)
     {
-        return await _projectsApiClient.DownloadHtml(projectName, environmentName, htmlDeployFolder,
-            archiveDateMask, archiveExtension, uploadTempExtension, cancellationToken);
+        return await _projectsApiClient.DownloadHtml(projectName, environmentName, htmlDeployFolder, archiveDateMask,
+            archiveExtension, uploadTempExtension, cancellationToken);
     }
 }
