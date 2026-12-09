@@ -10,21 +10,21 @@
     <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.6" />
     <PackageVersion Include="ParametersManagement.LibDatabaseParameters" Version="1.0.9832.25885" />
     <PackageVersion Include="ParametersManagement.LibFileParameters" Version="1.0.9832.25885" />
-    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" />
+    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <PackageVersion Include="OneOf" Version="3.0.271" />
-    <PackageVersion Include="Polly.Core" Version="8.9.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.PowerShell.Commands.Diagnostics" Version="7.6.9" />
-    <PackageVersion Include="Microsoft.PowerShell.Commands.Management" Version="7.6.9" />
-    <PackageVersion Include="Microsoft.PowerShell.Commands.Utility" Version="7.6.9" />
-    <PackageVersion Include="Microsoft.PowerShell.ConsoleHost" Version="7.6.9" />
-    <PackageVersion Include="Microsoft.WSMan.Management" Version="7.6.9" />
+    <PackageVersion Include="Polly.Core" Version="8.9.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.PowerShell.Commands.Diagnostics" Version="7.7.1" />
+    <PackageVersion Include="Microsoft.PowerShell.Commands.Management" Version="7.7.1" />
+    <PackageVersion Include="Microsoft.PowerShell.Commands.Utility" Version="7.7.1" />
+    <PackageVersion Include="Microsoft.PowerShell.ConsoleHost" Version="7.7.1" />
+    <PackageVersion Include="Microsoft.WSMan.Management" Version="7.7.1" />
     <PackageVersion Include="System.IO.FileSystem.AccessControl" Version="5.0.0" />
-    <PackageVersion Include="System.Management.Automation" Version="7.6.9" />
-    <PackageVersion Include="System.ServiceProcess.ServiceController" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageVersion Include="System.Management.Automation" Version="7.7.1" />
+    <PackageVersion Include="System.ServiceProcess.ServiceController" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="Moq" Version="4.21.0" />
     <PackageVersion Include="SystemTools.BackgroundTasks" Version="1.0.9832.25741" />
     <PackageVersion Include="SystemTools.SharedKernel" Version="1.0.9832.25741" />
@@ -32,6 +32,6 @@
     <PackageVersion Include="WebAgentContracts.WebAgentDatabasesApiContracts" Version="1.0.9834.36605" />
     <PackageVersion Include="WebAgentContracts.WebAgentProjectsApiContracts" Version="1.0.9834.36605" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
 </Project>
