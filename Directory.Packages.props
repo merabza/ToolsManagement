@@ -4,12 +4,12 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="ConnectionTools.ConnectTools" Version="1.0.9839.31270" />
-    <PackageVersion Include="ConnectionTools.CToolsFactory" Version="1.0.9839.31270" />
-    <PackageVersion Include="DatabaseTools.DbToolsFactory" Version="1.0.9839.31303" />
+    <PackageVersion Include="ConnectionTools.ConnectTools" Version="1.0.9840.38413" />
+    <PackageVersion Include="ConnectionTools.CToolsFactory" Version="1.0.9840.38413" />
+    <PackageVersion Include="DatabaseTools.DbToolsFactory" Version="1.0.9840.39798" />
     <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.6" />
-    <PackageVersion Include="ParametersManagement.LibDatabaseParameters" Version="1.0.9839.33945" />
-    <PackageVersion Include="ParametersManagement.LibFileParameters" Version="1.0.9839.33945" />
+    <PackageVersion Include="ParametersManagement.LibDatabaseParameters" Version="1.0.9840.39810" />
+    <PackageVersion Include="ParametersManagement.LibFileParameters" Version="1.0.9840.39810" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <PackageVersion Include="OneOf" Version="3.0.271" />
@@ -29,8 +29,8 @@
     <PackageVersion Include="SystemTools.BackgroundTasks" Version="1.0.9839.31113" />
     <PackageVersion Include="SystemTools.SharedKernel" Version="1.0.9839.31113" />
     <PackageVersion Include="SystemTools.SystemToolsShared" Version="1.0.9839.31113" />
-    <PackageVersion Include="WebAgentContracts.WebAgentDatabasesApiContracts" Version="1.0.9839.33982" />
-    <PackageVersion Include="WebAgentContracts.WebAgentProjectsApiContracts" Version="1.0.9839.33982" />
+    <PackageVersion Include="WebAgentContracts.WebAgentDatabasesApiContracts" Version="1.0.9840.39827" />
+    <PackageVersion Include="WebAgentContracts.WebAgentProjectsApiContracts" Version="1.0.9840.39827" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
