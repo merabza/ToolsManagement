@@ -43,6 +43,13 @@ public sealed class LinuxServiceInstaller : InstallerBase
     protected override async ValueTask<Result> OpenPort(string serviceEnvName, int port,
         CancellationToken cancellationToken = default)
     {
+        //nft-ის სიმრავლისა და წესების წაკითხვაც root-ს მოითხოვს, ამიტომ შემოწმება თავშივეა
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.FirewallRuleRequiresAdminRights($"{serviceEnvName} port {port}"), cancellationToken);
+        }
+
         //firewall-cmd --state: 0 მუშაობს, 252 არ მუშაობს
         if (IsCommandAvailable("firewall-cmd") && ExitsWithZero("firewall-cmd", "--state", [252]))
         {
@@ -161,6 +168,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
     protected override async ValueTask<Result> RemoveService(string serviceEnvName,
         CancellationToken cancellationToken = default)
     {
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "removed"), cancellationToken);
+        }
+
         string serviceConfigFileName = GetServiceConfigFileName(serviceEnvName);
 
         Result disableProcessResult = StShared.RunProcess(UseConsole, _logger, "systemctl",
@@ -181,6 +194,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
     protected override async ValueTask<Result> StopService(string serviceEnvName,
         CancellationToken cancellationToken = default)
     {
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "stopped"), cancellationToken);
+        }
+
         //--no-block განზრახ მოშორებულია: stop უნდა იყოს სინქრონული, რომ systemd დაელოდოს
         //უნიტის სრულ გაჩერებას (საჭიროების შემთხვევაში მოკვლას TimeoutStopSec-ის შემდეგ),
         //თორემ ძველი პროცესი კვლავ იკავებს TCP პორტს და განახლება ჩაიშლება.
@@ -227,6 +246,13 @@ public sealed class LinuxServiceInstaller : InstallerBase
             return Result.Success();
         }
 
+        //სერვისის პროცესი სხვა მომხმარებლით მუშაობს და მისი მოკვლა root-ს მოითხოვს
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "stopped"), cancellationToken);
+        }
+
         foreach (string pidString in pidStrings)
         {
             if (!int.TryParse(pidString, CultureInfo.InvariantCulture, out int processId) || processId <= 0)
@@ -253,6 +279,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
     protected override async ValueTask<Result> StartService(string serviceEnvName,
         CancellationToken cancellationToken = default)
     {
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "started"), cancellationToken);
+        }
+
         Result startProcessResult = StShared.RunProcess(UseConsole, _logger, "systemctl",
             $"--no-ask-password --no-block --quiet start {serviceEnvName}");
 
@@ -354,6 +386,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
         string serviceUserName, string installFolderPath, string? serviceDescriptionSignature,
         string? projectDescription, CancellationToken cancellationToken = default)
     {
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "registered"), cancellationToken);
+        }
+
         string serviceConfigFileName = GetServiceConfigFileName(serviceEnvName);
 
         Result<string> generateServiceFileTextResult = await GenerateServiceFileText(projectName, serviceEnvName,
@@ -427,6 +465,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
             return Result.Success();
         }
 
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.FileRightsRequireAdminRights(filePath),
+                cancellationToken);
+        }
+
         if (File.Exists(filePath))
         {
             //-h: თუ ფაილი symlink-ით შეიცვალა, შეიცვლება თვითონ symlink-ის მფლობელი და არა იმ ფაილისა, რომელზეც ის მიუთითებს
@@ -441,6 +485,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
     protected override async ValueTask<Result> ChangeSettingsFileOwnerToServiceUser(string filePath,
         string serviceUserName, CancellationToken cancellationToken = default)
     {
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.FileRightsRequireAdminRights(filePath),
+                cancellationToken);
+        }
+
         await LogInfoAndSendMessage("Change owner of settings file {0} to service user {1}", filePath, serviceUserName,
             cancellationToken);
         //-h: თუ ფაილი symlink-ით შეიცვალა, შეიცვლება თვითონ symlink-ის მფლობელი და არა იმ ფაილისა, რომელზეც ის მიუთითებს
@@ -497,6 +547,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
         if (LinuxServiceFilesProtection.FilesUserOwnsServiceFiles(serviceUserName, filesUserName))
         {
             return await ChangeFolderOwner(folderPath, filesUserName, filesUsersGroupName, cancellationToken);
+        }
+
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.FolderRightsRequireAdminRights(folderPath),
+                cancellationToken);
         }
 
         await LogInfoAndSendMessage("Service user {0} is not files user {1}, so folder {2} is given to root",
@@ -623,6 +679,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
     private async ValueTask<Result> GiveDataFolderParentToRoot(string folder, string environmentName, string reason,
         CancellationToken cancellationToken)
     {
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.FolderRightsRequireAdminRights(folder),
+                cancellationToken);
+        }
+
         await LogInfoAndSendMessage("{0} {1}, so it is given to root (root:root 755)", folder, reason,
             cancellationToken);
         foreach ((string program, string arguments) in LinuxServiceDataFolders.GetRootOnlyParentFolderCommands(folder))
@@ -697,6 +759,12 @@ public sealed class LinuxServiceInstaller : InstallerBase
         {
             await LogWarningAndSendMessage("user name is empty. owner not changed", cancellationToken);
             return Result.Success();
+        }
+
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.FolderRightsRequireAdminRights(folderPath),
+                cancellationToken);
         }
 
         if (Directory.Exists(folderPath))

@@ -30,7 +30,7 @@ public sealed class WindowsServiceInstaller : InstallerBase
     }
 
     //Windows Defender Firewall-ის შემავალი წესი "{serviceEnvName} port {port}"; არსებული წესი თავიდან არ ემატება
-    protected override ValueTask<Result> OpenPort(string serviceEnvName, int port,
+    protected override async ValueTask<Result> OpenPort(string serviceEnvName, int port,
         CancellationToken cancellationToken = default)
     {
         string ruleName = $"{serviceEnvName} port {port}";
@@ -40,11 +40,17 @@ public sealed class WindowsServiceInstaller : InstallerBase
             $"advfirewall firewall show rule name=\"{ruleName}\"", [1], false);
         if (showRuleResult.IsSuccess && showRuleResult.Value.Item2 == 0)
         {
-            return ValueTask.FromResult(Result.Success());
+            return Result.Success();
         }
 
-        return ValueTask.FromResult(StShared.RunProcess(UseConsole, _logger, "netsh",
-            $"advfirewall firewall add rule name=\"{ruleName}\" dir=in action=allow protocol=TCP localport={port}"));
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.FirewallRuleRequiresAdminRights(ruleName),
+                cancellationToken);
+        }
+
+        return StShared.RunProcess(UseConsole, _logger, "netsh",
+            $"advfirewall firewall add rule name=\"{ruleName}\" dir=in action=allow protocol=TCP localport={port}");
     }
 
     protected override bool IsServiceExists(string serviceEnvName)
@@ -88,6 +94,12 @@ public sealed class WindowsServiceInstaller : InstallerBase
         }
 #pragma warning restore CA1416 // Validate platform compatibility
 
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "removed"), cancellationToken);
+        }
+
         // create empty pipeline
         // ReSharper disable once using
         using var ps = PowerShell.Create();
@@ -111,6 +123,12 @@ public sealed class WindowsServiceInstaller : InstallerBase
         if (sc.Status.Equals(ServiceControllerStatus.Stopped) || sc.Status.Equals(ServiceControllerStatus.StopPending))
         {
             return Result.Success();
+        }
+
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "stopped"), cancellationToken);
         }
 
         await LogInfoAndSendMessage("Stopping the {0} service...", serviceEnvName, cancellationToken);
@@ -150,6 +168,12 @@ public sealed class WindowsServiceInstaller : InstallerBase
               sc.Status.Equals(ServiceControllerStatus.StopPending)))
         {
             return Result.Success();
+        }
+
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "started"), cancellationToken);
         }
 
         await LogInfoAndSendMessage("Starting the {0} service...", serviceEnvName, cancellationToken);
@@ -235,6 +259,12 @@ public sealed class WindowsServiceInstaller : InstallerBase
     protected override async ValueTask<Result> ChangeServiceFolderOwner(string folderPath, string serviceUserName,
         string filesUserName, string filesUsersGroupName, CancellationToken cancellationToken = default)
     {
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.FolderRightsRequireAdminRights(folderPath),
+                cancellationToken);
+        }
+
         await LogInfoAndSendMessage("Service runs as LocalSystem, so files user {0} gets no rights on folder {1}",
             filesUserName, folderPath, cancellationToken);
 #pragma warning disable CA1416 // Validate platform compatibility
@@ -272,6 +302,12 @@ public sealed class WindowsServiceInstaller : InstallerBase
         string serviceUserName, string installFolderPath, string? serviceDescriptionSignature,
         string? projectDescription, CancellationToken cancellationToken = default)
     {
+        if (!AdministratorRights.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "registered"), cancellationToken);
+        }
+
         // create empty pipeline
         // ReSharper disable once using
         using var ps = PowerShell.Create();

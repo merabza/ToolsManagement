@@ -1,4 +1,5 @@
-﻿using SystemTools.SharedKernel;
+﻿using System;
+using SystemTools.SharedKernel;
 
 namespace ToolsManagement.Installer.Errors;
 
@@ -139,6 +140,36 @@ public static class InstallerErrors
     public static Error ServiceIsNotStopped(string serviceEnvName)
     {
         return Error.Problem(nameof(ServiceIsNotStopped), $"Service with name {serviceEnvName} is not be stopped");
+    }
+
+    //Windows-ზე ადმინისტრატორის, Linux-ზე root-ის უფლებები
+    private static string AdminRightsRequired =>
+        OperatingSystem.IsWindows()
+            ? "administrator rights are required. Run the program as administrator"
+            : "root rights are required. Run the program as root";
+
+    public static Error FirewallRuleRequiresAdminRights(string ruleName)
+    {
+        return Error.Problem(nameof(FirewallRuleRequiresAdminRights),
+            $"Firewall rule \"{ruleName}\" cannot be added: {AdminRightsRequired}");
+    }
+
+    public static Error FileRightsRequireAdminRights(string filePath)
+    {
+        return Error.Problem(nameof(FileRightsRequireAdminRights),
+            $"Rights on file {filePath} cannot be changed: {AdminRightsRequired}");
+    }
+
+    public static Error FolderRightsRequireAdminRights(string folderPath)
+    {
+        return Error.Problem(nameof(FolderRightsRequireAdminRights),
+            $"Rights on folder {folderPath} cannot be changed: {AdminRightsRequired}");
+    }
+
+    public static Error ServiceActionRequiresAdminRights(string serviceEnvName, string action)
+    {
+        return Error.Problem(nameof(ServiceActionRequiresAdminRights),
+            $"Service {serviceEnvName} cannot be {action}: {AdminRightsRequired}");
     }
 
     public static Error ServiceIsRunningAndCannotBeUpdated(string serviceEnvName)
