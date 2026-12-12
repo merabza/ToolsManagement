@@ -49,6 +49,13 @@ public /*open*/ class FileManager
         return [];
     }
 
+    //ფოლდერის შიგთავსი ერთი წაკითხვით: ქვეფოლდერები და ფაილები ზომებით.
+    //ნაგულისხმევად ორი არსებული მეთოდით იკრიბება; დაშორებული საცავი მას ერთი წაკითხვით ცვლის
+    public virtual DirectoryEntries GetDirectoryEntries(string? afterRootPath)
+    {
+        return new DirectoryEntries(GetFolderNames(afterRootPath, null), [.. GetFilesWithInfo(afterRootPath, null)]);
+    }
+
     //ფაილის წაშლა სახელის მითითებით
     protected virtual bool DeleteFile(string fileName)
     {

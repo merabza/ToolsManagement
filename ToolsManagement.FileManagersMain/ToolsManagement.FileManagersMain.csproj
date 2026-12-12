@@ -1,11 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
-        <PackageReference Include="ConnectionTools.ConnectTools" />
-        <PackageReference Include="ConnectionTools.CToolsFactory" />
+        <ProjectReference Include="..\..\ConnectionTools\ConnectionTools.ConnectTools\ConnectionTools.ConnectTools.csproj" />
+        <ProjectReference Include="..\..\ConnectionTools\ConnectionTools.CToolsFactory\ConnectionTools.CToolsFactory.csproj" />
         <PackageReference Include="ParametersManagement.LibFileParameters" />
         <PackageReference Include="Polly.Core" />
         <PackageReference Include="SystemTools.SystemToolsShared" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="ToolsManagement.FileManagersMain.Tests" />
     </ItemGroup>
 
 </Project>

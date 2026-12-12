@@ -17,7 +17,7 @@ public sealed class RemoteFileManager : FileManager
     private readonly CTools _cTools;
     private readonly string _serverRootPaths;
 
-    private RemoteFileManager(CTools cTools, string serverRootPaths, bool useConsole, ILogger logger,
+    internal RemoteFileManager(CTools cTools, string serverRootPaths, bool useConsole, ILogger logger,
         string? localPatch) : base(useConsole, logger, localPatch)
     {
         _cTools = cTools;
@@ -74,6 +74,12 @@ public sealed class RemoteFileManager : FileManager
     public override List<string> GetFolderNames(string? afterRootPath, string? searchPattern)
     {
         return _cTools.GetSubdirectories(afterRootPath, searchPattern, false);
+    }
+
+    //ერთი კავშირითა და ერთი listing-ით; შეცდომა არ იყლაპება
+    public override DirectoryEntries GetDirectoryEntries(string? afterRootPath)
+    {
+        return _cTools.GetDirectoryEntries(afterRootPath);
     }
 
     public override bool UploadFile(string fileName, string useTempExtension)
