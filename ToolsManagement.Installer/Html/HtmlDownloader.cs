@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -14,8 +13,8 @@ using WebAgentContracts.WebAgentProjectsApiContracts.V1.Responses;
 
 namespace ToolsManagement.Installer.Html;
 
-//Download Html-ის სერვერის მხარე: htmlDeployFolder-ის შიგთავსი zip-დება
-//{hostName}-{env}-{project}-htmldownload-{date}{ext} სახელით და გაცვლის ფაილსაცავში იტვირთება.
+//Download Html-ის სერვერის მხარე: htmlDeployFolder-ის შიგთავსი, სერვერის მიერ შექმნილი stats და awstats ფოლდერების
+//გარეშე, zip-დება {hostName}-{env}-{project}-htmldownload-{date}{ext} სახელით და გაცვლის ფაილსაცავში იტვირთება.
 //არქივი ფაილსაცავში რჩება; ძველებს SupportTools ჭრის SmartSchema-თი
 public sealed class HtmlDownloader : MessageLogger
 {
@@ -83,8 +82,7 @@ public sealed class HtmlDownloader : MessageLogger
         try
         {
             File.Delete(archiveFileFullName);
-            await ZipFile.CreateFromDirectoryAsync(htmlDeployFolder, archiveFileFullName, CompressionLevel.Optimal,
-                false, cancellationToken);
+            await HtmlFolderArchive.Create(htmlDeployFolder, archiveFileFullName, cancellationToken);
             await LogInfoAndSendMessage("Html files of {0} are archived to {1}", htmlDeployFolder, archiveFileName,
                 cancellationToken);
 

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ToolsManagement.Installer.Html;
 using Xunit;
 
@@ -48,7 +50,7 @@ public sealed class HtmlFolderMirrorTests : IDisposable
         Write(_source, "images/a.png", "a");
         Write(_destination, "old.html", "old");
         Write(_destination, "images/b.png", "b");
-        Write(_destination, "stats/awstats.html", "s");
+        Write(_destination, "archive/page.html", "p");
 
         // Act
         HtmlFolderMirror.Mirror(_source, _destination);
@@ -56,9 +58,72 @@ public sealed class HtmlFolderMirrorTests : IDisposable
         // Assert
         Assert.False(File.Exists(Path.Combine(_destination, "old.html")));
         Assert.False(File.Exists(Path.Combine(_destination, "images", "b.png")));
-        Assert.False(Directory.Exists(Path.Combine(_destination, "stats")));
+        Assert.False(Directory.Exists(Path.Combine(_destination, "archive")));
         Assert.True(File.Exists(Path.Combine(_destination, "images", "a.png")));
         Assert.True(Directory.Exists(_destination));
+    }
+
+    //Virtualmin-ის stats და awstats: source-ში არმყოფი არ იშლება, source-ის ძველი ასლი კი არც გადაწერს და არც ემატება
+    [Theory]
+    [InlineData("stats", false)]
+    [InlineData("stats", true)]
+    [InlineData("awstats", false)]
+    [InlineData("awstats", true)]
+    public void Mirror_LeavesServerGeneratedFolderUntouched(string folderName, bool sourceHasStaleCopy)
+    {
+        // Arrange
+        Write(_source, "index.html", "x");
+        if (sourceHasStaleCopy)
+        {
+            Write(_source, $"{folderName}/webalizer.hist", "stale");
+            Write(_source, $"{folderName}/usage.html", "stale");
+        }
+
+        Write(_destination, $"{folderName}/.htaccess", "auth");
+        Write(_destination, $"{folderName}/webalizer.hist", "server");
+
+        // Act
+        HtmlFolderMirror.Mirror(_source, _destination);
+
+        // Assert
+        Assert.Equal([".htaccess", "webalizer.hist"], ListNames(Path.Combine(_destination, folderName)));
+        Assert.Equal("auth", Read(_destination, $"{folderName}/.htaccess"));
+        Assert.Equal("server", Read(_destination, $"{folderName}/webalizer.hist"));
+        Assert.Equal("x", Read(_destination, "index.html"));
+    }
+
+    //Download Html with a WebAgent that still sends stats: a clone without stats does not get the server's copy
+    [Fact]
+    public void Mirror_DoesNotTakeServerGeneratedFoldersFromSource()
+    {
+        // Arrange
+        Write(_source, "index.html", "x");
+        Write(_source, "stats/webalizer.hist", "server");
+        Write(_source, "awstats/index.html", "server");
+
+        // Act
+        HtmlFolderMirror.Mirror(_source, _destination);
+
+        // Assert
+        Assert.Equal(["index.html"], ListNames(_destination));
+    }
+
+    //only the top-level names are left alone; a stats folder deeper down is mirrored as any other folder
+    [Fact]
+    public void Mirror_MirrorsServerGeneratedNamesBelowTheTopLevel()
+    {
+        // Arrange
+        Write(_source, "ComingSoon/index.html", "x");
+        Write(_source, "docs/awstats/index.html", "new");
+        Write(_destination, "ComingSoon/stats/webalizer.hist", "old");
+        Write(_destination, "docs/awstats/index.html", "old");
+
+        // Act
+        HtmlFolderMirror.Mirror(_source, _destination);
+
+        // Assert
+        Assert.False(Directory.Exists(Path.Combine(_destination, "ComingSoon", "stats")));
+        Assert.Equal("new", Read(_destination, "docs/awstats/index.html"));
     }
 
     //ერთი სახელი, სხვა სახე: ფაილი ფოლდერით იცვლება და პირიქით
@@ -120,5 +185,10 @@ public sealed class HtmlFolderMirrorTests : IDisposable
     private static string Read(string folder, string relativePath)
     {
         return File.ReadAllText(Path.Combine(folder, relativePath));
+    }
+
+    private static IEnumerable<string?> ListNames(string folder)
+    {
+        return Directory.GetFileSystemEntries(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal);
     }
 }

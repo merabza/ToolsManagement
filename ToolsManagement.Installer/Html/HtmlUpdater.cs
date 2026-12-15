@@ -14,7 +14,8 @@ using ToolsManagement.Installer.Errors;
 namespace ToolsManagement.Installer.Html;
 
 //Update Html: გაცვლის ფაილსაცავიდან ყველაზე ახალი {hostName}-{env}-{project}-html-{date}{ext} არქივი ჩამოიტვირთება,
-//სამუშაო ფოლდერში იშლება და htmlDeployFolder-ში სრული სარკით გადადის (არქივში არმყოფი ფაილები იშლება).
+//სამუშაო ფოლდერში იშლება და htmlDeployFolder-ში სრული სარკით გადადის (არქივში არმყოფი ფაილები იშლება). სერვერის მიერ
+//შექმნილ stats და awstats ფოლდერებს სარკე არ ეხება: არც შლის, არც გადაწერს (HtmlFolderMirror).
 //Linux-ზე ახალ ფაილებს htmlDeployFolder-ის მფლობელი და ჯგუფი ენიჭებათ (მაგ. Virtualmin-ის დომენის მომხმარებელი)
 public sealed partial class HtmlUpdater : MessageLogger
 {

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using ParametersManagement.LibFileParameters.Models;
@@ -89,6 +90,33 @@ public sealed class HtmlUpdaterTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(_workFolder));
     }
 
+    //the server's stats and awstats (Virtualmin's visitor statistics) are neither deleted nor overwritten, even by a
+    //stale copy in the archive
+    [Fact]
+    public async Task UpdateHtml_LeavesServerGeneratedFoldersUntouched()
+    {
+        // Arrange
+        string prefix = HtmlUpdater.GetArchivePrefix(Environment.MachineName, "Prod", "CorporaGe");
+        CreateArchive($"{prefix}20261203000000.zip", ("index.html", "new"), ("stats/webalizer.hist", "stale"),
+            ("stats/usage.html", "stale"));
+        Write(_deployFolder, "stats/.htaccess", "auth");
+        Write(_deployFolder, "stats/webalizer.hist", "server");
+        Write(_deployFolder, "awstats/index.html", "awstats");
+
+        // Act
+        Result result = await CreateUpdater().UpdateHtml("CorporaGe", "Prod", _deployFolder, DateMask, ".zip");
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal("new", await File.ReadAllTextAsync(Path.Combine(_deployFolder, "index.html")));
+        Assert.Equal([".htaccess", "webalizer.hist"],
+            Directory.GetFileSystemEntries(Path.Combine(_deployFolder, "stats")).Select(Path.GetFileName)
+                .Order(StringComparer.Ordinal));
+        Assert.Equal("auth", await File.ReadAllTextAsync(Path.Combine(_deployFolder, "stats", ".htaccess")));
+        Assert.Equal("server", await File.ReadAllTextAsync(Path.Combine(_deployFolder, "stats", "webalizer.hist")));
+        Assert.Equal("awstats", await File.ReadAllTextAsync(Path.Combine(_deployFolder, "awstats", "index.html")));
+    }
+
     [Fact]
     public async Task UpdateHtml_NoArchive_FailsAndKeepsFiles()
     {
@@ -137,8 +165,26 @@ public sealed class HtmlUpdaterTests : IDisposable
 
     private void CreateArchive(string fileName, string indexContent)
     {
-        string content = Directory.CreateDirectory(Path.Combine(_root.FullName, "content-" + indexContent)).FullName;
-        File.WriteAllText(Path.Combine(content, "index.html"), indexContent);
+        CreateArchive(fileName, ("index.html", indexContent));
+    }
+
+    private void CreateArchive(string fileName, params (string RelativePath, string Content)[] files)
+    {
+        string content = Directory
+            .CreateDirectory(Path.Combine(_root.FullName, "content-" + Path.GetFileNameWithoutExtension(fileName)))
+            .FullName;
+        foreach ((string relativePath, string fileContent) in files)
+        {
+            Write(content, relativePath, fileContent);
+        }
+
         ZipFile.CreateFromDirectory(content, Path.Combine(_exchangeFolder, fileName));
+    }
+
+    private static void Write(string folder, string relativePath, string content)
+    {
+        string path = Path.Combine(folder, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
     }
 }

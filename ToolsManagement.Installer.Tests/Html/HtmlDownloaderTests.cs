@@ -85,6 +85,32 @@ public sealed class HtmlDownloaderTests : IDisposable
         Assert.Equal("site", await File.ReadAllTextAsync(Path.Combine(_deployFolder, "index.html")));
     }
 
+    //the server's stats and awstats (Virtualmin's visitor statistics) stay on the server: not archived, not changed
+    [Fact]
+    public async Task CreateAndUploadArchive_LeavesServerGeneratedFoldersOut()
+    {
+        // Arrange
+        await File.WriteAllTextAsync(Path.Combine(_deployFolder, "index.html"), "site");
+        Directory.CreateDirectory(Path.Combine(_deployFolder, "stats"));
+        await File.WriteAllTextAsync(Path.Combine(_deployFolder, "stats", "webalizer.hist"), "hist");
+        Directory.CreateDirectory(Path.Combine(_deployFolder, "awstats"));
+        await File.WriteAllTextAsync(Path.Combine(_deployFolder, "awstats", "index.html"), "awstats");
+
+        // Act
+        Result<HtmlArchiveFileParameters> result = await CreateDownloader()
+            .CreateAndUploadArchive("CorporaGe", "Prod", _deployFolder, DateMask, ".zip", ".up!");
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        await using (ZipArchive zip = await ZipFile.OpenReadAsync(Path.Combine(_exchangeFolder, result.Value.Name)))
+        {
+            Assert.Equal(["index.html"], zip.Entries.Select(x => x.FullName));
+        }
+
+        Assert.Equal("hist", await File.ReadAllTextAsync(Path.Combine(_deployFolder, "stats", "webalizer.hist")));
+        Assert.Equal("awstats", await File.ReadAllTextAsync(Path.Combine(_deployFolder, "awstats", "index.html")));
+    }
+
     [Fact]
     public async Task CreateAndUploadArchive_WrongDeployFolder_FailsAndUploadsNothing()
     {
