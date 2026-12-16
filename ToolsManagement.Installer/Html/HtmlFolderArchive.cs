@@ -18,8 +18,8 @@ public static class HtmlFolderArchive
         var source = new DirectoryInfo(sourceFolder);
         IEnumerable<(FileSystemInfo Item, string RelativePath)> items = source
             .EnumerateFileSystemInfos("*", SearchOption.AllDirectories)
-            .Select(x => (Item: x, RelativePath: Path.GetRelativePath(source.FullName, x.FullName)))
-            .Where(x => !HtmlFolderMirror.IsServerGenerated(x.RelativePath.Split(Path.DirectorySeparatorChar)[0]));
+            .Select(x => (Item: x, RelativePath: Path.GetRelativePath(source.FullName, x.FullName))).Where(x =>
+                !HtmlFolderMirror.IsServerGenerated(x.RelativePath.Split(Path.DirectorySeparatorChar)[0]));
 
         await using ZipArchive archive =
             await ZipFile.OpenAsync(archiveFileFullName, ZipArchiveMode.Create, cancellationToken);

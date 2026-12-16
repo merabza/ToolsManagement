@@ -36,6 +36,12 @@ public static class InstallerErrors
 
     public static Error FolderNameIsEmpty => Error.Problem(nameof(FolderNameIsEmpty), "Folder name is empty");
 
+    //Windows-ზე ადმინისტრატორის, Linux-ზე root-ის უფლებები
+    private static string AdminRightsRequired =>
+        OperatingSystem.IsWindows()
+            ? "administrator rights are required. Run the program as administrator"
+            : "root rights are required. Run the program as root";
+
     public static Error CannotUpdateProject(string projectName, string environmentName)
     {
         return Error.Problem(nameof(CannotUpdateProject), $"Cannot Update {projectName}/{environmentName}");
@@ -141,12 +147,6 @@ public static class InstallerErrors
     {
         return Error.Problem(nameof(ServiceIsNotStopped), $"Service with name {serviceEnvName} is not be stopped");
     }
-
-    //Windows-ზე ადმინისტრატორის, Linux-ზე root-ის უფლებები
-    private static string AdminRightsRequired =>
-        OperatingSystem.IsWindows()
-            ? "administrator rights are required. Run the program as administrator"
-            : "root rights are required. Run the program as root";
 
     public static Error FirewallRuleRequiresAdminRights(string ruleName)
     {
