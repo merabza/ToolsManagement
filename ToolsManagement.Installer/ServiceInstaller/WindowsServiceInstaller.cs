@@ -1,13 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
-using System.Linq;
-using System.Management.Automation;
 using System.ServiceProcess;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
 using SystemTools.SharedKernel;
 using SystemTools.SystemToolsShared;
 using ToolsManagement.Installer.Errors;
@@ -16,18 +14,29 @@ namespace ToolsManagement.Installer.ServiceInstaller;
 
 public sealed class WindowsServiceInstaller : InstallerBase
 {
-    private readonly ILogger _logger;
     private readonly string? _projectDescription;
     private readonly string? _serviceDescriptionSignature;
+    private readonly IWindowsServiceSystem _system;
 
-    // ReSharper disable once ConvertToPrimaryConstructor
     public WindowsServiceInstaller(bool useConsole, ILogger logger, IMessagesDataManager? messagesDataManager,
-        string? userName) : base(useConsole, logger, "win-x64", messagesDataManager, userName)
+        string? userName) : this(useConsole, logger, messagesDataManager, userName,
+        new WindowsServiceSystem(useConsole, logger))
     {
-        _logger = logger;
+    }
+
+    //ტესტები Windows-ის ოპერაციებს (SCM, firewall, რეესტრი, PowerShell) აქ ჩანაცვლებულს გადასცემენ
+    // ReSharper disable once ConvertToPrimaryConstructor
+    internal WindowsServiceInstaller(bool useConsole, ILogger logger, IMessagesDataManager? messagesDataManager,
+        string? userName, IWindowsServiceSystem system) : base(useConsole, logger, "win-x64", messagesDataManager,
+        userName)
+    {
+        _system = system;
         _serviceDescriptionSignature = null;
         _projectDescription = null;
     }
+
+    //რამდენ ხანს ველოდებით სერვისის პროცესების დასრულებას ფოლდერის წაშლამდე; ტესტები მას ამოკლებენ
+    internal TimeSpan ProcessExitTimeout { get; init; } = TimeSpan.FromSeconds(60);
 
     //Windows Defender Firewall-ის შემავალი წესი "{serviceEnvName} port {port}"; არსებული წესი თავიდან არ ემატება
     protected override async ValueTask<Result> OpenPort(string serviceEnvName, int port,
@@ -35,97 +44,97 @@ public sealed class WindowsServiceInstaller : InstallerBase
     {
         string ruleName = $"{serviceEnvName} port {port}";
 
-        //show rule: 1 ნიშნავს, რომ ასეთი წესი არ არის
-        Result<(string, int)> showRuleResult = StShared.RunProcessWithOutput(UseConsole, _logger, "netsh",
-            $"advfirewall firewall show rule name=\"{ruleName}\"", [1], false);
-        if (showRuleResult.IsSuccess && showRuleResult.Value.Item2 == 0)
+        if (_system.FirewallRuleExists(ruleName))
         {
             return Result.Success();
         }
 
-        if (!AdministratorRights.IsRunningAsAdministrator())
+        if (!_system.IsRunningAsAdministrator())
         {
             return await LogErrorAndSendMessageFromError(InstallerErrors.FirewallRuleRequiresAdminRights(ruleName),
                 cancellationToken);
         }
 
-        return StShared.RunProcess(UseConsole, _logger, "netsh",
-            $"advfirewall firewall add rule name=\"{ruleName}\" dir=in action=allow protocol=TCP localport={port}");
+        return _system.AddFirewallRule(ruleName, port);
+    }
+
+    //SCM სერვისს Stopped-ად მაშინ აცხადებს, როცა პროცესი ჯერ კიდევ სრულდება და მისი ფაილები (მაგ. clrjit.dll) ჯერ
+    //კიდევ დაკავებულია, ამიტომ ფოლდერის წაშლამდე დაველოდოთ {projectName}.exe-ს პროცესების დასრულებას
+    protected override async ValueTask WaitForProcessesToExit(string projectName, string installFolderPath,
+        CancellationToken cancellationToken = default)
+    {
+        List<Process> processes = InstalledFolderProcesses.Find(projectName, installFolderPath);
+        try
+        {
+            if (processes.Count == 0)
+            {
+                return;
+            }
+
+            await LogInfoAndSendMessage("Waiting for {0} process(es) of {1} to exit...", processes.Count,
+                projectName, cancellationToken);
+
+            List<int> notExited =
+                await InstalledFolderProcesses.WaitForExit(processes, ProcessExitTimeout, cancellationToken);
+            if (notExited.Count == 0)
+            {
+                await LogInfoAndSendMessage("Processes of {0} exited", projectName, cancellationToken);
+                return;
+            }
+
+            //წაშლა მაინც ვცადოთ: შეიძლება ეს პროცესი სხვა გარემოსი იყოს, რომლის გზის წაკითხვა ვერ მოხერხდა
+            await LogWarningAndSendMessage("Processes {0} of {1} did not exit in time",
+                string.Join(", ", notExited), projectName, cancellationToken);
+        }
+        finally
+        {
+            foreach (Process process in processes)
+            {
+                process.Dispose();
+            }
+        }
     }
 
     protected override bool IsServiceExists(string serviceEnvName)
     {
-#pragma warning disable CA1416 // Validate platform compatibility
-        // ReSharper disable once using
-        using ServiceController? sc = ServiceController.GetServices()
-            .FirstOrDefault(s => s.ServiceName == serviceEnvName);
-        return sc != null;
-#pragma warning restore CA1416 // Validate platform compatibility
+        return _system.GetServiceStatus(serviceEnvName) is not null;
     }
 
     protected override bool IsServiceRunning(string serviceEnvName)
     {
-#pragma warning disable CA1416 // Validate platform compatibility
-        // ReSharper disable once using
-        using ServiceController? sc = ServiceController.GetServices()
-            .FirstOrDefault(s => s.ServiceName == serviceEnvName);
-        if (sc == null)
-        {
-            return false;
-        }
-
-        return !(sc.Status.Equals(ServiceControllerStatus.Stopped) ||
-                 sc.Status.Equals(ServiceControllerStatus.StopPending));
-#pragma warning restore CA1416 // Validate platform compatibility
+        ServiceControllerStatus? status = _system.GetServiceStatus(serviceEnvName);
+        return status is not null && !IsStoppedOrStopPending(status);
     }
 
+    //გაშვებულ სერვისს არ ვშლით. დაურეგისტრირებელი სერვისის წაშლას Remove-Service თვითონ უარყოფს
     protected override async ValueTask<Result> RemoveService(string serviceEnvName,
         CancellationToken cancellationToken = default)
     {
-#pragma warning disable CA1416 // Validate platform compatibility
-        // ReSharper disable once using
-        // ReSharper disable once DisposableConstructor
-        using var sc = new ServiceController(serviceEnvName);
-        sc.Refresh();
-        if (!(sc.Status.Equals(ServiceControllerStatus.Stopped) ||
-              sc.Status.Equals(ServiceControllerStatus.StopPending)))
+        ServiceControllerStatus? status = _system.GetServiceStatus(serviceEnvName);
+        if (status is not null && !IsStoppedOrStopPending(status))
         {
             return InstallerErrors.ServiceIsRunningAndCanNotBeRemoved(serviceEnvName);
         }
-#pragma warning restore CA1416 // Validate platform compatibility
 
-        if (!AdministratorRights.IsRunningAsAdministrator())
+        if (!_system.IsRunningAsAdministrator())
         {
             return await LogErrorAndSendMessageFromError(
                 InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "removed"), cancellationToken);
         }
 
-        // create empty pipeline
-        // ReSharper disable once using
-        using var ps = PowerShell.Create();
-
-        // add command
-        ps.AddCommand("Remove-Service").AddParameter("Name", serviceEnvName);
-
-        return await InvokePowerShellAndCheckErrors(ps, nameof(RemoveService),
-            nameof(InstallerErrors.ServiceCanNotBeRemoved), cancellationToken);
+        return await InvokePowerShellAndCheckErrors("Remove-Service", [new KeyValuePair<string, string>("Name",
+            serviceEnvName)], nameof(RemoveService), nameof(InstallerErrors.ServiceCanNotBeRemoved), cancellationToken);
     }
 
     protected override async ValueTask<Result> StopService(string serviceEnvName,
         CancellationToken cancellationToken = default)
     {
-#pragma warning disable CA1416 // Validate platform compatibility
-
-        // ReSharper disable once using
-        // ReSharper disable once DisposableConstructor
-        using var sc = new ServiceController(serviceEnvName);
-
-        if (sc.Status.Equals(ServiceControllerStatus.Stopped) || sc.Status.Equals(ServiceControllerStatus.StopPending))
+        if (IsStoppedOrStopPending(_system.GetServiceStatus(serviceEnvName)))
         {
             return Result.Success();
         }
 
-        if (!AdministratorRights.IsRunningAsAdministrator())
+        if (!_system.IsRunningAsAdministrator())
         {
             return await LogErrorAndSendMessageFromError(
                 InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "stopped"), cancellationToken);
@@ -133,20 +142,14 @@ public sealed class WindowsServiceInstaller : InstallerBase
 
         await LogInfoAndSendMessage("Stopping the {0} service...", serviceEnvName, cancellationToken);
 
-        sc.Stop();
-        sc.WaitForStatus(ServiceControllerStatus.Stopped);
-
-        // Refresh and display the current service status.
-        sc.Refresh();
-
-        ServiceControllerStatus status = sc.Status;
-
-#pragma warning restore CA1416 // Validate platform compatibility
+        ServiceControllerStatus status = _system.StopService(serviceEnvName);
 
         await LogInfoAndSendMessage("The {0} service status is now set to {1}", serviceEnvName, status,
             cancellationToken);
 
+#pragma warning disable CA1416 // Validate platform compatibility
         if (status != ServiceControllerStatus.Stopped)
+#pragma warning restore CA1416 // Validate platform compatibility
         {
             return await LogErrorAndSendMessageFromError(InstallerErrors.ServiceIsNotStopped(serviceEnvName),
                 cancellationToken);
@@ -158,19 +161,13 @@ public sealed class WindowsServiceInstaller : InstallerBase
     protected override async ValueTask<Result> StartService(string serviceEnvName,
         CancellationToken cancellationToken = default)
     {
-#pragma warning disable CA1416 // Validate platform compatibility
-
-        // ReSharper disable once using
-        // ReSharper disable once DisposableConstructor
-        using var sc = new ServiceController(serviceEnvName);
-        sc.Refresh();
-        if (!(sc.Status.Equals(ServiceControllerStatus.Stopped) ||
-              sc.Status.Equals(ServiceControllerStatus.StopPending)))
+        ServiceControllerStatus? currentStatus = _system.GetServiceStatus(serviceEnvName);
+        if (currentStatus is not null && !IsStoppedOrStopPending(currentStatus))
         {
             return Result.Success();
         }
 
-        if (!AdministratorRights.IsRunningAsAdministrator())
+        if (!_system.IsRunningAsAdministrator())
         {
             return await LogErrorAndSendMessageFromError(
                 InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "started"), cancellationToken);
@@ -178,25 +175,27 @@ public sealed class WindowsServiceInstaller : InstallerBase
 
         await LogInfoAndSendMessage("Starting the {0} service...", serviceEnvName, cancellationToken);
 
-        sc.Start();
-        sc.WaitForStatus(ServiceControllerStatus.Running);
-        // Refresh and display the current service status.
-        sc.Refresh();
-
-        ServiceControllerStatus status = sc.Status;
-
-#pragma warning restore CA1416 // Validate platform compatibility
+        ServiceControllerStatus status = _system.StartService(serviceEnvName);
 
         await LogInfoAndSendMessage("The {0} service status is now set to {1}", serviceEnvName, status,
             cancellationToken);
 
+#pragma warning disable CA1416 // Validate platform compatibility
         if (status != ServiceControllerStatus.Running)
+#pragma warning restore CA1416 // Validate platform compatibility
         {
             return await LogErrorAndSendMessageFromError(InstallerErrors.ServiceCanNotBeStarted(serviceEnvName),
                 cancellationToken);
         }
 
         return Result.Success();
+    }
+
+    private static bool IsStoppedOrStopPending(ServiceControllerStatus? status)
+    {
+#pragma warning disable CA1416 // Validate platform compatibility
+        return status is ServiceControllerStatus.Stopped or ServiceControllerStatus.StopPending;
+#pragma warning restore CA1416 // Validate platform compatibility
     }
 
     //ფაილების მომხმარებელი ფაილზე წაკითხვის, ჩაწერისა და გაშვების უფლებას იღებს
@@ -259,7 +258,7 @@ public sealed class WindowsServiceInstaller : InstallerBase
     protected override async ValueTask<Result> ChangeServiceFolderOwner(string folderPath, string serviceUserName,
         string filesUserName, string filesUsersGroupName, CancellationToken cancellationToken = default)
     {
-        if (!AdministratorRights.IsRunningAsAdministrator())
+        if (!_system.IsRunningAsAdministrator())
         {
             return await LogErrorAndSendMessageFromError(InstallerErrors.FolderRightsRequireAdminRights(folderPath),
                 cancellationToken);
@@ -280,18 +279,9 @@ public sealed class WindowsServiceInstaller : InstallerBase
         string exeFilePath = Path.Combine(installFolderPath, $"{projectName}.exe");
         string mustBeDescription =
             $"{serviceEnvName} service {_serviceDescriptionSignature ?? string.Empty} {_projectDescription ?? string.Empty}";
-        //თუ სერვისი უკვე დარეგისტრირებულია და გვინდა დავადგინოთ გამშვები ფაილი რომელია, გვაქვს 2 გზა
-        //1. გამოვიყენოთ sc qc <service name> და გავარჩიოთ რას დააბრუნებს
-        //2. HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services.
-        //   Find the service you want to redirect,
-        //   locate the ImagePath subkey value.
-#pragma warning disable CA1416 // Validate platform compatibility
-        // ReSharper disable once using
-        using RegistryKey? regKey =
-            Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\services\{serviceEnvName}");
-        string? imagePath = regKey?.GetValue("ImagePath")?.ToString();
-        string? description = regKey?.GetValue("Description")?.ToString();
-#pragma warning restore CA1416 // Validate platform compatibility
+        //დარეგისტრირებული სერვისის გამშვები ფაილი და აღწერა რეესტრიდან
+        //(HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\{serviceEnvName}-ის ImagePath და Description)
+        (string? imagePath, string? description) = _system.GetServiceRegistration(serviceEnvName);
 
         bool toReturn = imagePath is not null && imagePath == exeFilePath && description is not null &&
                         description == mustBeDescription;
@@ -302,25 +292,21 @@ public sealed class WindowsServiceInstaller : InstallerBase
         string serviceUserName, string installFolderPath, string? serviceDescriptionSignature,
         string? projectDescription, CancellationToken cancellationToken = default)
     {
-        if (!AdministratorRights.IsRunningAsAdministrator())
+        if (!_system.IsRunningAsAdministrator())
         {
             return await LogErrorAndSendMessageFromError(
                 InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "registered"), cancellationToken);
         }
 
-        // create empty pipeline
-        // ReSharper disable once using
-        using var ps = PowerShell.Create();
-
-        // add command
         string exeFilePath = Path.Combine(installFolderPath, $"{projectName}.exe");
-        ps.AddCommand("New-Service").AddParameter("Name", serviceEnvName)
-            .AddParameter("Description",
-                $"{serviceEnvName} service {_serviceDescriptionSignature ?? string.Empty} {_projectDescription ?? string.Empty}")
-            .AddParameter("BinaryPathName", exeFilePath).AddParameter("StartupType", "Automatic");
-
-        Result invokeResult = await InvokePowerShellAndCheckErrors(ps, nameof(RegisterService),
-            nameof(InstallerErrors.CannotRegisterService), cancellationToken);
+        Result invokeResult = await InvokePowerShellAndCheckErrors("New-Service",
+        [
+            new KeyValuePair<string, string>("Name", serviceEnvName),
+            new KeyValuePair<string, string>("Description",
+                $"{serviceEnvName} service {_serviceDescriptionSignature ?? string.Empty} {_projectDescription ?? string.Empty}"),
+            new KeyValuePair<string, string>("BinaryPathName", exeFilePath),
+            new KeyValuePair<string, string>("StartupType", "Automatic")
+        ], nameof(RegisterService), nameof(InstallerErrors.CannotRegisterService), cancellationToken);
         if (invokeResult.IsFailure)
         {
             return invokeResult;
@@ -337,30 +323,27 @@ public sealed class WindowsServiceInstaller : InstallerBase
 
     //PowerShell-ის ბრძანების გაშვება და შეცდომების გაანალიზება.
     //ტერმინირებად (exception) და არატერმინირებად (Error ნაკადი) შეცდომებს გამოვიტანთ მომხმარებლისთვის და ვაბრუნებთ Error-ებად.
-    private async ValueTask<Result> InvokePowerShellAndCheckErrors(PowerShell ps, string methodName,
-        string streamErrorCode, CancellationToken cancellationToken = default)
+    private async ValueTask<Result> InvokePowerShellAndCheckErrors(string command,
+        IReadOnlyList<KeyValuePair<string, string>> parameters, string methodName, string streamErrorCode,
+        CancellationToken cancellationToken = default)
     {
-        try
-        {
-            await ps.InvokeAsync();
-        }
-        catch (Exception ex)
+        PowerShellCommandResult commandResult = await _system.RunPowerShellCommand(command, parameters);
+        if (commandResult.Exception is not null)
         {
             //PowerShell-ის ტერმინირებადი შეცდომა (მაგალითად, ადმინისტრატორის უფლებების უქონლობა) — გამოვიტანოთ მისი ტექსტი მომხმარებლისთვის
-            return await LogErrorAndSendMessageFromException(ex, methodName, cancellationToken);
+            return await LogErrorAndSendMessageFromException(commandResult.Exception, methodName, cancellationToken);
         }
 
-        //PowerShell-ის არატერმინირებადი შეცდომები გროვდება Error ნაკადში — წავიკითხოთ და გამოვიტანოთ მომხმარებლისთვის
-        if (ps.Streams.Error.Count <= 0)
+        //PowerShell-ის არატერმინირებადი შეცდომები გროვდება Error ნაკადში — გამოვიტანოთ ისინი მომხმარებლისთვის
+        if (commandResult.Errors.Count <= 0)
         {
             return Result.Success();
         }
 
         var errors = new List<Error>();
-        foreach (ErrorRecord errorRecord in ps.Streams.Error)
+        foreach (string errorRecord in commandResult.Errors)
         {
-            errors.Add(await LogErrorAndSendMessageFromError(streamErrorCode, errorRecord.ToString(),
-                cancellationToken));
+            errors.Add(await LogErrorAndSendMessageFromError(streamErrorCode, errorRecord, cancellationToken));
         }
 
         return errors.Count == 1 ? errors[0] : Result.CreateValidationError([.. errors]);

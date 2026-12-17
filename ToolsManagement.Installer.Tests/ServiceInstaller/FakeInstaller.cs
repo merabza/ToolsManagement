@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SystemTools.SharedKernel;
+using SystemTools.SystemToolsShared;
 using ToolsManagement.Installer.ServiceInstaller;
 
 namespace ToolsManagement.Installer.Tests.ServiceInstaller;
@@ -18,6 +20,7 @@ internal sealed class FakeInstaller : InstallerBase
         nameof(CheckServiceDataFoldersParentsAreProtected);
 
     public const string DeleteFolderRecursivelyStep = nameof(DeleteFolderRecursively);
+    public const string WaitForProcessesToExitStep = nameof(WaitForProcessesToExit);
     public const string ChangeServiceFolderOwnerStep = nameof(ChangeServiceFolderOwner);
     public const string ChangeUpdatedSettingsFileOwnerStep = nameof(ChangeUpdatedSettingsFileOwner);
     public const string ChangeSettingsFileOwnerToServiceUserStep = nameof(ChangeSettingsFileOwnerToServiceUser);
@@ -27,13 +30,27 @@ internal sealed class FakeInstaller : InstallerBase
     private bool _serviceIsRunning;
 
     // ReSharper disable once ConvertToPrimaryConstructor
-    public FakeInstaller(bool serviceExists, bool serviceIsRunning, string? failingStep = null) : base(false,
-        NullLogger.Instance, "linux-x64", null, null)
+    public FakeInstaller(bool serviceExists, bool serviceIsRunning, string? failingStep = null,
+        IMessagesDataManager? messagesDataManager = null) : base(false, NullLogger.Instance, "linux-x64",
+        messagesDataManager, null)
     {
         _serviceExists = serviceExists;
         _serviceIsRunning = serviceIsRunning;
         _failingStep = failingStep;
     }
+
+    //დამატებით ჩავარდნილი ნაბიჯები (StopService, StartService, RegisterService, RemoveService, OpenPort,
+    //IsServiceRegisteredProperly)
+    public HashSet<string> FailingSteps { get; } = [];
+
+    //IsServiceRegisteredProperly-ის შედეგი
+    public bool RegisteredProperly { get; init; } = true;
+
+    //StopService წარმატებას აბრუნებს, მაგრამ სერვისი გაშვებულად რჩება
+    public bool StopLeavesServiceRunning { get; init; }
+
+    //DeleteFolderRecursively ამდენ პირველ გამოძახებაზე IOException-ს ისვრის
+    public int DeleteFailuresBeforeSuccess { get; set; }
 
     public List<string> Calls { get; } = [];
 
@@ -47,7 +64,9 @@ internal sealed class FakeInstaller : InstallerBase
         string? projectDescription, CancellationToken cancellationToken = default)
     {
         Calls.Add("IsServiceRegisteredProperly");
-        return ValueTask.FromResult(Result.Success(true));
+        return ValueTask.FromResult(FailingSteps.Contains("IsServiceRegisteredProperly")
+            ? Result.Failure<bool>(StepFailedError("IsServiceRegisteredProperly"))
+            : Result.Success(RegisteredProperly));
     }
 
     protected override ValueTask<Result> ChangeOneFileOwner(string filePath, string? filesUserName,
@@ -61,7 +80,7 @@ internal sealed class FakeInstaller : InstallerBase
         string filesUsersGroupName, CancellationToken cancellationToken = default)
     {
         Calls.Add($"ChangeFolderOwner {folderPath} {filesUserName}:{filesUsersGroupName}");
-        return ValueTask.FromResult(Result.Success());
+        return ValueTask.FromResult(Fails("ChangeFolderOwner", out Result failure) ? failure : Result.Success());
     }
 
     protected override ValueTask<Result> CheckServiceFoldersAreProtected(string installWorkFolder,
@@ -117,13 +136,31 @@ internal sealed class FakeInstaller : InstallerBase
             throw new IOException($"{DeleteFolderRecursivelyStep} failed");
         }
 
+        if (DeleteFailuresBeforeSuccess > 0)
+        {
+            DeleteFailuresBeforeSuccess--;
+            throw new UnauthorizedAccessException("Access to the path 'clrjit.dll' is denied.");
+        }
+
         base.DeleteFolderRecursively(folderPath);
+    }
+
+    protected override ValueTask WaitForProcessesToExit(string projectName, string installFolderPath,
+        CancellationToken cancellationToken = default)
+    {
+        Calls.Add($"{WaitForProcessesToExitStep} {projectName} {installFolderPath}");
+        return ValueTask.CompletedTask;
     }
 
     protected override ValueTask<Result> RemoveService(string serviceEnvName,
         CancellationToken cancellationToken = default)
     {
         Calls.Add("RemoveService");
+        if (Fails("RemoveService", out Result failure))
+        {
+            return ValueTask.FromResult(failure);
+        }
+
         _serviceExists = false;
         return ValueTask.FromResult(Result.Success());
     }
@@ -132,7 +169,12 @@ internal sealed class FakeInstaller : InstallerBase
         CancellationToken cancellationToken = default)
     {
         Calls.Add("StopService");
-        _serviceIsRunning = false;
+        if (Fails("StopService", out Result failure))
+        {
+            return ValueTask.FromResult(failure);
+        }
+
+        _serviceIsRunning = StopLeavesServiceRunning;
         return ValueTask.FromResult(Result.Success());
     }
 
@@ -140,6 +182,11 @@ internal sealed class FakeInstaller : InstallerBase
         CancellationToken cancellationToken = default)
     {
         Calls.Add("StartService");
+        if (Fails("StartService", out Result failure))
+        {
+            return ValueTask.FromResult(failure);
+        }
+
         _serviceIsRunning = true;
         return ValueTask.FromResult(Result.Success());
     }
@@ -149,6 +196,11 @@ internal sealed class FakeInstaller : InstallerBase
         string? projectDescription, CancellationToken cancellationToken = default)
     {
         Calls.Add($"RegisterService {serviceUserName}");
+        if (Fails("RegisterService", out Result failure))
+        {
+            return ValueTask.FromResult(failure);
+        }
+
         _serviceExists = true;
         return ValueTask.FromResult(Result.Success());
     }
@@ -157,7 +209,7 @@ internal sealed class FakeInstaller : InstallerBase
         CancellationToken cancellationToken = default)
     {
         Calls.Add($"OpenPort {port}");
-        return ValueTask.FromResult(Result.Success());
+        return ValueTask.FromResult(Fails("OpenPort", out Result failure) ? failure : Result.Success());
     }
 
     protected override bool IsServiceExists(string serviceEnvName)
@@ -168,6 +220,12 @@ internal sealed class FakeInstaller : InstallerBase
     protected override bool IsServiceRunning(string serviceEnvName)
     {
         return _serviceIsRunning;
+    }
+
+    private bool Fails(string step, out Result failure)
+    {
+        failure = Result.Failure(StepFailedError(step));
+        return FailingSteps.Contains(step);
     }
 
     private Result Record(string step, string arguments)

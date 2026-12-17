@@ -56,6 +56,7 @@ public sealed class InstallerBaseFolderDeletionTests : IDisposable
             $"CheckServiceFoldersAreProtected {_installWorkFolder} {_projectInstallFullPath} merab merab",
             $"CheckServiceDataFoldersParentsAreProtected {ProjectName} {EnvironmentName} merab",
             $"DeleteFolderRecursively {_extractedFilesFolder}", "StopService",
+            $"WaitForProcessesToExit {ProjectName} {_projectInstallFullPathWithEnv}",
             $"DeleteFolderRecursively {_projectInstallFullPathWithEnv}",
             $"ChangeServiceFolderOwner {_projectInstallFullPathWithEnv} merab",
             $"ChangeFolderOwner {_projectInstallFullPathWithEnv} merab:merab", "IsServiceRegisteredProperly",

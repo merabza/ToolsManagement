@@ -20,13 +20,14 @@ namespace ToolsManagement.Installer.ServiceInstaller;
 public /*open*/ abstract class InstallerBase : MessageLogger
 {
     public readonly string Runtime;
-    private readonly ILogger _logger;
+
+    //ლოდინი ფაილის ან ფოლდერის წაშლის ცდებს შორის; ტესტები მას ამოკლებენ
+    internal TimeSpan DeleteRetryDelay { get; init; } = TimeSpan.FromSeconds(3);
 
     protected InstallerBase(bool useConsole, ILogger logger, string runtime, IMessagesDataManager? messagesDataManager,
         string? userName) : base(logger, messagesDataManager, userName, useConsole)
     {
         Runtime = runtime;
-        _logger = logger;
     }
 
     protected abstract ValueTask<Result<bool>> IsServiceRegisteredProperly(string projectName, string serviceEnvName,
@@ -67,6 +68,15 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         string installFolderPath, CancellationToken cancellationToken = default)
     {
         return ValueTask.FromResult(Result.Success());
+    }
+
+    //სერვისის გაჩერების შემდეგ ლოდინი, სანამ ინსტალაციის ფოლდერიდან გაშვებული პროცესები ბოლომდე დასრულდება, რომ
+    //ფოლდერის წაშლისას მათი ფაილები (მაგ. clrjit.dll) აღარ იყოს დაკავებული. ნაგულისხმევად არაფერს აკეთებს.
+    //გადატვირთულია Windows-ისთვის, სადაც SCM სერვისს Stopped-ად პროცესის დასრულებამდე აცხადებს
+    protected virtual ValueTask WaitForProcessesToExit(string projectName, string installFolderPath,
+        CancellationToken cancellationToken = default)
+    {
+        return ValueTask.CompletedTask;
     }
 
     //პარამეტრების ფაილის გადაცემა სერვისის მომხმარებლისთვის. Linux-ზე ფაილი mode 600-ით იქმნება, ამიტომ სერვისი
@@ -238,7 +248,7 @@ public /*open*/ abstract class InstallerBase : MessageLogger
                     await LogWarningAndSendMessage("File {0} could not deleted on try {1}", appSettingsFileFullPath,
                         tryCount, cancellationToken);
                     await LogInfoAndSendMessage("waiting for 3 seconds...", cancellationToken);
-                    await Task.Delay(3000, cancellationToken);
+                    await Task.Delay(DeleteRetryDelay, cancellationToken);
                 }
             }
         }
@@ -443,6 +453,9 @@ public /*open*/ abstract class InstallerBase : MessageLogger
 
             await LogInfoAndSendMessage("Folder {0} already exists", projectInstallFullPathWithEnv, cancellationToken);
 
+            //ფოლდერის წაშლამდე დაველოდოთ, სანამ მისგან გაშვებული პროცესები ბოლომდე დასრულდება
+            await WaitForProcessesToExit(projectName, projectInstallFullPathWithEnv, cancellationToken);
+
             int tryCount = 0;
             while (!deleteSuccess && tryCount < 10)
             {
@@ -457,11 +470,12 @@ public /*open*/ abstract class InstallerBase : MessageLogger
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Folder could not deleted");
+                    //შეცდომა სტეკის გარეშე, უბრალო ტექსტად: ფაილების წაშლა ამ ცდაზე ვერ მოხერხდა
                     await LogWarningAndSendMessage("Folder {0} could not deleted on try {1}",
                         projectInstallFullPathWithEnv, tryCount, cancellationToken);
+                    await LogWarningAndSendMessage("Files could not be deleted: {0}", ex.Message, cancellationToken);
                     await LogInfoAndSendMessage("waiting for 3 seconds...", cancellationToken);
-                    await Task.Delay(3000, cancellationToken);
+                    await Task.Delay(DeleteRetryDelay, cancellationToken);
                 }
 
                 deleteSuccess = !Directory.Exists(projectInstallFullPathWithEnv);
@@ -671,7 +685,7 @@ public /*open*/ abstract class InstallerBase : MessageLogger
                     await LogWarningAndSendMessage("Folder {0} could not deleted on try {1}", projectInstallFullPath,
                         tryCount, cancellationToken);
                     await LogInfoAndSendMessage("waiting for 3 seconds...", cancellationToken);
-                    await Task.Delay(3000, cancellationToken);
+                    await Task.Delay(DeleteRetryDelay, cancellationToken);
                 }
             }
         }
