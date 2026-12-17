@@ -30,6 +30,7 @@
         <Project Path="../SystemTools/SystemTools.SystemToolsShared/SystemTools.SystemToolsShared.csproj" />
     </Folder>
     <Folder Name="/Tests/">
+        <Project Path="ToolsManagement.CompressionManagement.Tests/ToolsManagement.CompressionManagement.Tests.csproj" />
         <Project Path="ToolsManagement.DatabasesManagement.Tests/ToolsManagement.DatabasesManagement.Tests.csproj" />
         <Project Path="ToolsManagement.FileManagersMain.Tests/ToolsManagement.FileManagersMain.Tests.csproj" />
         <Project Path="ToolsManagement.Installer.Tests/ToolsManagement.Installer.Tests.csproj" />
