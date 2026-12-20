@@ -13,12 +13,12 @@ public interface IIProjectsManagerWithFileStorage // : IDisposable
 
     ValueTask<Result<string>> InstallProgram(string projectName, string environmentName, string programArchiveDateMask,
         string programArchiveExtension, string parametersFileDateMask, string parametersFileExtension,
-        CancellationToken cancellationToken = default);
+        string? spaEnvMode, bool forceInstall, CancellationToken cancellationToken = default);
 
     ValueTask<Result<string>> InstallService(string projectName, string environmentName, string serviceUserName,
         string appSettingsFileName, string programArchiveDateMask, string programArchiveExtension,
         string parametersFileDateMask, string parametersFileExtension, string? serviceDescriptionSignature,
-        string? projectDescription, IReadOnlyCollection<int> portsToOpen,
+        string? projectDescription, IReadOnlyCollection<int> portsToOpen, string? spaEnvMode, bool forceInstall,
         CancellationToken cancellationToken = default);
 
     //Update Html: გაცვლის ფაილსაცავიდან html არქივის ჩამოტვირთვა და htmlDeployFolder-ში სრული სარკით გაშლა

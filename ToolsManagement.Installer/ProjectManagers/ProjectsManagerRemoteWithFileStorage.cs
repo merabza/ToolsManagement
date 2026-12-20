@@ -27,20 +27,24 @@ public sealed class ProjectsManagerRemoteWithFileStorage : IIProjectsManagerWith
 
     public ValueTask<Result<string>> InstallProgram(string projectName, string environmentName,
         string programArchiveDateMask, string programArchiveExtension, string parametersFileDateMask,
-        string parametersFileExtension, CancellationToken cancellationToken = default)
+        string parametersFileExtension, string? spaEnvMode, bool forceInstall,
+        CancellationToken cancellationToken = default)
     {
         return _projectsApiClient.InstallProgram(projectName, environmentName, programArchiveDateMask,
-            programArchiveExtension, parametersFileDateMask, parametersFileExtension, cancellationToken);
+            programArchiveExtension, parametersFileDateMask, parametersFileExtension, spaEnvMode, forceInstall,
+            cancellationToken);
     }
 
     public ValueTask<Result<string>> InstallService(string projectName, string environmentName, string serviceUserName,
         string appSettingsFileName, string programArchiveDateMask, string programArchiveExtension,
         string parametersFileDateMask, string parametersFileExtension, string? serviceDescriptionSignature,
-        string? projectDescription, IReadOnlyCollection<int> portsToOpen, CancellationToken cancellationToken = default)
+        string? projectDescription, IReadOnlyCollection<int> portsToOpen, string? spaEnvMode, bool forceInstall,
+        CancellationToken cancellationToken = default)
     {
         return _projectsApiClient.InstallService(projectName, environmentName, serviceUserName, appSettingsFileName,
             programArchiveDateMask, programArchiveExtension, parametersFileDateMask, parametersFileExtension,
-            serviceDescriptionSignature, projectDescription, portsToOpen, cancellationToken);
+            serviceDescriptionSignature, projectDescription, portsToOpen, spaEnvMode, forceInstall,
+            cancellationToken);
         //return ValueTask.FromResult(Result.Success(string.Empty));
     }
 

@@ -140,127 +140,75 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
             messagesDataManager, userName);
     }
 
-    public async Task<Result<string>> UpdateProgram(string projectName, string environmentName,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<string>> UpdateProgram(string projectName, string environmentName, string? spaEnvMode,
+        bool forceInstall, CancellationToken cancellationToken = default)
     {
         await LogInfoAndSendMessage(
-            "starting UpdateProgramWithParameters with parameters: projectName={0}, environmentName={1}", projectName,
-            environmentName, cancellationToken);
+            "starting UpdateProgramWithParameters with parameters: projectName={0}, environmentName={1}, forceInstall={2}",
+            projectName, environmentName, forceInstall, cancellationToken);
 
         if (projectName == _appName)
         {
             return await LogErrorAndSendMessageFromError(InstallerErrors.CannotUpdateSelf, cancellationToken);
         }
 
-        FileManager? exchangeFileManager = FileManagersFactory.CreateFileManager(UseConsole, _logger,
-            _applicationUpdaterParameters.InstallerWorkFolder,
-            _applicationUpdaterParameters.ProgramExchangeFileStorage);
-
-        if (exchangeFileManager is null)
+        Result<string> downloadResult = await DownloadLatestArchive(projectName, spaEnvMode, cancellationToken);
+        if (downloadResult.IsFailure)
         {
-            return await LogErrorAndSendMessageFromError(InstallerErrors.ExchangeFileManagerIsNull, cancellationToken);
+            return downloadResult.Error;
         }
 
-        string runTime = _installer.Runtime;
-        string programArchiveExtension = _applicationUpdaterParameters.ProgramArchiveExtension;
+        string archiveFileName = downloadResult.Value;
 
-        await LogInfoAndSendMessage(
-            "GetFileParameters with parameters: projectName={0}, environmentName={1}, _serviceInstaller.Runtime={2}, _applicationUpdaterParameters.ProgramArchiveExtension={3}",
-            projectName, environmentName, runTime, programArchiveExtension, cancellationToken);
-
-        (string prefix, string dateMask, string suffix) = GetFileParameters(projectName, environmentName,
-            _installer.Runtime, _applicationUpdaterParameters.ProgramArchiveExtension);
-
-        await LogInfoAndSendMessage("GetFileParameters results is: prefix={0}, dateMask={1}, suffix={2}", prefix,
-            dateMask, suffix, cancellationToken);
-
-        //დავადგინოთ გაცვლით სერვერზე
-        //{_projectName} სახელით არსებული საინსტალაციო არქივები თუ არსებობს
-        //და ავარჩიოთ ყველაზე ახალი
-        BuFileInfo? lastFileInfo = exchangeFileManager.GetLastFileInfo(prefix, dateMask, suffix);
-        if (lastFileInfo == null)
+        string? installedVersion = forceInstall
+            ? null
+            : await GetAlreadyInstalledVersion(archiveFileName, projectName, environmentName, cancellationToken);
+        if (installedVersion is not null)
         {
-            return await LogErrorAndSendMessageFromError(InstallerErrors.ProjectArchiveFilesNotFoundOnExchangeStorage,
-                cancellationToken);
+            return InstallerErrors.LatestVersionAlreadyInstalled(projectName, environmentName, installedVersion);
         }
 
-        string localArchiveFileName =
-            Path.Combine(_applicationUpdaterParameters.InstallerWorkFolder, lastFileInfo.FileName);
-        //თუ ფაილი უკვე მოქაჩულია, მეორედ მისი მოქაჩვა საჭირო არ არის
-        if (!File.Exists(localArchiveFileName) && !exchangeFileManager.DownloadFile(lastFileInfo.FileName,
-                _applicationUpdaterParameters.DownloadTempExtension)) //მოვქაჩოთ არჩეული საინსტალაციო არქივი
+        Result<string> installResult = await _installer.RunUpdateApplication(archiveFileName, projectName,
+            environmentName, _applicationUpdaterParameters.FilesUserName,
+            _applicationUpdaterParameters.FilesUsersGroupName, _applicationUpdaterParameters.InstallerWorkFolder,
+            _applicationUpdaterParameters.InstallFolder, cancellationToken);
+        if (installResult.IsSuccess)
         {
-            return await LogErrorAndSendMessageFromError(InstallerErrors.ProjectArchiveFileWasNotDownloaded,
-                cancellationToken);
+            await RemoveOlderLocalArchives(projectName, spaEnvMode, archiveFileName, cancellationToken);
         }
 
-        return await _installer.RunUpdateApplication(lastFileInfo.FileName, projectName, environmentName,
-            _applicationUpdaterParameters.FilesUserName, _applicationUpdaterParameters.FilesUsersGroupName,
-            _applicationUpdaterParameters.InstallerWorkFolder, _applicationUpdaterParameters.InstallFolder,
-            cancellationToken);
+        return installResult;
     }
 
     public async Task<Result<string>> UpdateServiceWithParameters(string projectName, string environmentName,
         string serviceUserName, string? appSettingsFileName, string? serviceDescriptionSignature,
-        string? projectDescription, IReadOnlyCollection<int> portsToOpen, CancellationToken cancellationToken = default)
+        string? projectDescription, IReadOnlyCollection<int> portsToOpen, string? spaEnvMode, bool forceInstall,
+        CancellationToken cancellationToken = default)
     {
         await LogInfoAndSendMessage(
-            "starting UpdateProgramWithParameters with parameters: projectName={0}, environmentName={1}, serviceUserName={2}",
-            projectName, environmentName, serviceUserName, cancellationToken);
+            "starting UpdateProgramWithParameters with parameters: projectName={0}, environmentName={1}, serviceUserName={2}, forceInstall={3}",
+            projectName, environmentName, serviceUserName, forceInstall, cancellationToken);
 
         if (projectName == _appName)
         {
             return await LogErrorAndSendMessageFromError(InstallerErrors.CannotUpdateSelf, cancellationToken);
         }
 
-        FileManager? exchangeFileManager = FileManagersFactory.CreateFileManager(UseConsole, _logger,
-            _applicationUpdaterParameters.InstallerWorkFolder,
-            _applicationUpdaterParameters.ProgramExchangeFileStorage);
-
-        if (exchangeFileManager is null)
+        Result<string> downloadResult = await DownloadLatestArchive(projectName, spaEnvMode, cancellationToken);
+        if (downloadResult.IsFailure)
         {
-            return await LogErrorAndSendMessageFromError(InstallerErrors.ExchangeFileManagerIsNull, cancellationToken);
+            return downloadResult.Error;
         }
 
-        string runtime = _installer.Runtime;
-        string programArchiveExtension = _applicationUpdaterParameters.ProgramArchiveExtension;
-
-        await LogInfoAndSendMessage(
-            "GetFileParameters with parameters: projectName={0}, environmentName={1}, _serviceInstaller.Runtime={2}, _applicationUpdaterParameters.ProgramArchiveExtension={3}",
-            projectName, environmentName, runtime, programArchiveExtension, cancellationToken);
-
-        (string prefix, string dateMask, string suffix) = GetFileParameters(projectName, environmentName,
-            _installer.Runtime, _applicationUpdaterParameters.ProgramArchiveExtension);
-
-        await LogInfoAndSendMessage("GetFileParameters results is: prefix={0}, dateMask={1}, suffix={2}", prefix,
-            dateMask, suffix, cancellationToken);
-
-        //დავადგინოთ გაცვლით სერვერზე
-        //{_projectName} სახელით არსებული საინსტალაციო არქივები თუ არსებობს
-        //და ავარჩიოთ ყველაზე ახალი
-        BuFileInfo? lastFileInfo = exchangeFileManager.GetLastFileInfo(prefix, dateMask, suffix);
-        if (lastFileInfo == null)
-        {
-            return await LogErrorAndSendMessageFromError(InstallerErrors.ProjectArchiveFilesNotFoundOnExchangeStorage,
-                cancellationToken);
-        }
-
-        string localArchiveFileName =
-            Path.Combine(_applicationUpdaterParameters.InstallerWorkFolder, lastFileInfo.FileName);
-        //თუ ფაილი უკვე მოქაჩულია, მეორედ მისი მოქაჩვა საჭირო არ არის
-        if (!File.Exists(localArchiveFileName) && !exchangeFileManager.DownloadFile(lastFileInfo.FileName,
-                _applicationUpdaterParameters.DownloadTempExtension)) //მოვქაჩოთ არჩეული საინსტალაციო არქივი
-        {
-            return await LogErrorAndSendMessageFromError(InstallerErrors.ProjectArchiveFileWasNotDownloaded,
-                cancellationToken);
-        }
+        string archiveFileName = downloadResult.Value;
 
         FileNameAndTextContent? appSettingsFile = null;
+        string? appSettingsFileBody = null;
 
         if (!string.IsNullOrWhiteSpace(appSettingsFileName))
         {
             //მოვქაჩოთ ბოლო პარამეტრების ფაილი
-            string? appSettingsFileBody = await GetParametersFileBody(projectName, environmentName,
+            appSettingsFileBody = await GetParametersFileBody(projectName, environmentName,
                 _applicationUpdaterParameters.ProgramExchangeFileStorage,
                 _applicationUpdaterParameters.ParametersFileDateMask,
                 _applicationUpdaterParameters.ParametersFileExtension, cancellationToken);
@@ -273,24 +221,141 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
             appSettingsFile = new FileNameAndTextContent(appSettingsFileName, appSettingsFileBody);
         }
 
+        string? installedVersion = forceInstall
+            ? null
+            : await GetAlreadyInstalledVersion(archiveFileName, projectName, environmentName, cancellationToken);
+        if (installedVersion is not null)
+        {
+            //პროგრამა უკვე ბოლო ვერსიაზეა, მაგრამ პარამეტრები შეიძლება შეიცვალა: ისინი განახლდება (RunUpdateSettings
+            //თვითონ ადარებს ვერსიებს და ბოლო ვერსიას აღარ აყენებს)
+            if (!string.IsNullOrWhiteSpace(appSettingsFileName) && appSettingsFileBody is not null)
+            {
+                Result updateSettingsResult = await _installer.RunUpdateSettings(projectName, environmentName,
+                    appSettingsFileName, appSettingsFileBody, _applicationUpdaterParameters.FilesUserName,
+                    _applicationUpdaterParameters.FilesUsersGroupName, _applicationUpdaterParameters.InstallFolder,
+                    cancellationToken);
+                if (updateSettingsResult.IsFailure)
+                {
+                    return updateSettingsResult.Error;
+                }
+            }
+
+            return InstallerErrors.LatestVersionAlreadyInstalled(projectName, environmentName, installedVersion);
+        }
+
         string resolvedServiceUserName = ResolveServiceUserName(serviceUserName);
 
-        return await _installer.RunUpdateService(lastFileInfo.FileName, projectName, environmentName, appSettingsFile,
-            resolvedServiceUserName, _applicationUpdaterParameters.FilesUserName,
+        Result<string> installResult = await _installer.RunUpdateService(archiveFileName, projectName,
+            environmentName, appSettingsFile, resolvedServiceUserName, _applicationUpdaterParameters.FilesUserName,
             _applicationUpdaterParameters.FilesUsersGroupName, _applicationUpdaterParameters.InstallerWorkFolder,
             _applicationUpdaterParameters.InstallFolder, serviceDescriptionSignature, projectDescription, portsToOpen,
             cancellationToken);
+        if (installResult.IsSuccess)
+        {
+            await RemoveOlderLocalArchives(projectName, spaEnvMode, archiveFileName, cancellationToken);
+        }
+
+        return installResult;
     }
 
-    private (string, string, string) GetFileParameters(string projectName, string environmentName, string runtime,
-        string fleExtension)
+    //გაცვლის ფაილსაცავში {ProjectName}-{Runtime}-[{SpaEnvMode}-] სახელით არსებული საინსტალაციო არქივებიდან ყველაზე
+    //ახლის მოქაჩვა სამუშაო ფოლდერში; თუ ფაილი უკვე მოქაჩულია, მეორედ აღარ იქაჩება. ბრუნდება არქივის სახელი
+    private async Task<Result<string>> DownloadLatestArchive(string projectName, string? spaEnvMode,
+        CancellationToken cancellationToken)
     {
-        string hostName = Environment.MachineName; //.Capitalize();
-        //string prefix = $"{hostName}-{projectName}-{(runtime == null ? "-" : $"{runtime}-")}";
-        string prefix = $"{hostName}-{environmentName}-{projectName}-{runtime}-";
+        FileManager? exchangeFileManager = FileManagersFactory.CreateFileManager(UseConsole, _logger,
+            _applicationUpdaterParameters.InstallerWorkFolder,
+            _applicationUpdaterParameters.ProgramExchangeFileStorage);
+
+        if (exchangeFileManager is null)
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.ExchangeFileManagerIsNull, cancellationToken);
+        }
+
+        string prefix = ProgramArchiveName.GetPrefix(projectName, _installer.Runtime, spaEnvMode);
         string dateMask = _applicationUpdaterParameters.ProgramArchiveDateMask;
-        string suffix = fleExtension;
-        return (prefix, dateMask, suffix);
+        string suffix = _applicationUpdaterParameters.ProgramArchiveExtension;
+
+        await LogInfoAndSendMessage("Archive file parameters: prefix={0}, dateMask={1}, suffix={2}", prefix,
+            dateMask, suffix, cancellationToken);
+
+        BuFileInfo? lastFileInfo = exchangeFileManager.GetLastFileInfo(prefix, dateMask, suffix);
+        if (lastFileInfo == null)
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.ProjectArchiveFilesNotFoundOnExchangeStorage,
+                cancellationToken);
+        }
+
+        string localArchiveFileName =
+            Path.Combine(_applicationUpdaterParameters.InstallerWorkFolder, lastFileInfo.FileName);
+        //თუ ფაილი უკვე მოქაჩულია, მეორედ მისი მოქაჩვა საჭირო არ არის
+        if (File.Exists(localArchiveFileName))
+        {
+            await LogInfoAndSendMessage("Archive {0} is already downloaded", lastFileInfo.FileName,
+                cancellationToken);
+            return lastFileInfo.FileName;
+        }
+
+        //მოვქაჩოთ არჩეული საინსტალაციო არქივი
+        if (!exchangeFileManager.DownloadFile(lastFileInfo.FileName,
+                _applicationUpdaterParameters.DownloadTempExtension))
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.ProjectArchiveFileWasNotDownloaded,
+                cancellationToken);
+        }
+
+        return lastFileInfo.FileName;
+    }
+
+    //არქივის ვერსია, თუ ზუსტად ეს ვერსია უკვე დაინსტალირებულია; სხვა შემთხვევაში (განსხვავებული ვერსია, არ არის
+    //დაინსტალირებული, ვერსია ვერ წაიკითხა) null და ინსტალაცია გრძელდება
+    private async Task<string?> GetAlreadyInstalledVersion(string archiveFileName, string projectName,
+        string environmentName, CancellationToken cancellationToken)
+    {
+        string? archiveVersion = ProgramVersionReader.ReadFromArchive(
+            Path.Combine(_applicationUpdaterParameters.InstallerWorkFolder, archiveFileName), projectName,
+            _applicationUpdaterParameters.InstallerWorkFolder);
+        string? installedVersion = ProgramVersionReader.ReadInstalled(_applicationUpdaterParameters.InstallFolder,
+            projectName, environmentName);
+
+        await LogInfoAndSendMessage("Archive version is {0}, installed version is {1}", archiveVersion ?? "unknown",
+            installedVersion ?? "none", cancellationToken);
+
+        if (archiveVersion is null || !string.Equals(archiveVersion, installedVersion, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        await LogWarningAndSendMessage("Version {0} is already installed, the installation is skipped",
+            archiveVersion, cancellationToken);
+        return archiveVersion;
+    }
+
+    //დაინსტალირებული არქივი სამუშაო ფოლდერში რჩება, რომ შემდეგ განახლებაზე მეორედ აღარ მოიქაჩოს; იმავე პროექტის
+    //წინა არქივები იშლება
+    private async Task RemoveOlderLocalArchives(string projectName, string? spaEnvMode, string keepFileName,
+        CancellationToken cancellationToken)
+    {
+        string prefix = ProgramArchiveName.GetPrefix(projectName, _installer.Runtime, spaEnvMode);
+        FileManager? workFileManager = FileManagersFactory.CreateFileManager(UseConsole, _logger,
+            _applicationUpdaterParameters.InstallerWorkFolder);
+        if (workFileManager is null)
+        {
+            return;
+        }
+
+        foreach (BuFileInfo file in workFileManager.GetFilesByMask(prefix,
+                     _applicationUpdaterParameters.ProgramArchiveDateMask,
+                     _applicationUpdaterParameters.ProgramArchiveExtension))
+        {
+            if (string.Equals(file.FileName, keepFileName, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            await LogInfoAndSendMessage("Deleting old archive {0}...", file.FileName, cancellationToken);
+            File.Delete(Path.Combine(_applicationUpdaterParameters.InstallerWorkFolder, file.FileName));
+        }
     }
 
     private string ResolveServiceUserName(string? serviceUserName)

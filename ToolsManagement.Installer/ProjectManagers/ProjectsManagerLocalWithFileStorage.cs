@@ -58,7 +58,8 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
 
     public async ValueTask<Result<string>> InstallProgram(string projectName, string environmentName,
         string programArchiveDateMask, string programArchiveExtension, string parametersFileDateMask,
-        string parametersFileExtension, CancellationToken cancellationToken = default)
+        string parametersFileExtension, string? spaEnvMode, bool forceInstall,
+        CancellationToken cancellationToken = default)
     {
         Result<ApplicationUpdater> applicationUpdaterCreateResult = await ApplicationUpdater.Create(_appName, _logger,
             _useConsole, programArchiveDateMask, programArchiveExtension, parametersFileDateMask,
@@ -73,14 +74,15 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
         }
 
         ApplicationUpdater applicationUpdater = applicationUpdaterCreateResult.Value;
-        return await applicationUpdater.UpdateProgram(projectName, environmentName, cancellationToken);
+        return await applicationUpdater.UpdateProgram(projectName, environmentName, spaEnvMode, forceInstall,
+            cancellationToken);
     }
 
     public async ValueTask<Result<string>> InstallService(string projectName, string environmentName,
         string serviceUserName, string appSettingsFileName, string programArchiveDateMask,
         string programArchiveExtension, string parametersFileDateMask, string parametersFileExtension,
         string? serviceDescriptionSignature, string? projectDescription, IReadOnlyCollection<int> portsToOpen,
-        CancellationToken cancellationToken = default)
+        string? spaEnvMode, bool forceInstall, CancellationToken cancellationToken = default)
     {
         Result<ApplicationUpdater> applicationUpdaterCreateResult = await ApplicationUpdater.Create(_appName, _logger,
             _useConsole, programArchiveDateMask, programArchiveExtension, parametersFileDateMask,
@@ -97,7 +99,7 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
         ApplicationUpdater applicationUpdater = applicationUpdaterCreateResult.Value;
         Result<string> updateServiceWithParametersResult = await applicationUpdater.UpdateServiceWithParameters(
             projectName, environmentName, serviceUserName, appSettingsFileName, serviceDescriptionSignature,
-            projectDescription, portsToOpen, cancellationToken);
+            projectDescription, portsToOpen, spaEnvMode, forceInstall, cancellationToken);
         return updateServiceWithParametersResult;
     }
 

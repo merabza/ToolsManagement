@@ -71,7 +71,8 @@ public sealed class InstallerBaseMessagesTests : IDisposable
             $"Open port 5000 for service {ServiceEnvName}...", $"Open port 5001 for service {ServiceEnvName}...",
             $"Service {ServiceEnvName} is not running"
         ], _messages.Messages);
-        Assert.False(File.Exists(_archiveFileFullName));
+        //არქივი სამუშაო ფოლდერში რჩება, რომ შემდეგ განახლებაზე მეორედ აღარ მოიქაჩოს
+        Assert.True(File.Exists(_archiveFileFullName));
         Assert.Equal(["OpenPort 5000", "OpenPort 5001", "StartService"], installer.Calls[^3..]);
     }
 
@@ -380,7 +381,7 @@ public sealed class InstallerBaseMessagesTests : IDisposable
         Assert.True(result.IsSuccess);
         Assert.Equal([
             $"Delete Existing Project files in {_extractedFilesFolder}",
-            $"Project files is extracted to {_extractedFilesFolder}", $"Deleting {_archiveFileFullName} file...",
+            $"Project files is extracted to {_extractedFilesFolder}",
             $"Installer project install folder is {_projectInstallFullPathWithEnv}",
             $"Folder {_projectInstallFullPathWithEnv} already exists",
             $"Try to delete folder {_projectInstallFullPathWithEnv} 1...",
@@ -388,7 +389,8 @@ public sealed class InstallerBaseMessagesTests : IDisposable
             $"Install {ProjectName} files to {_projectInstallFullPathWithEnv}...",
             $"Install {ProjectName} files to {_projectInstallFullPathWithEnv}..."
         ], _messages.Messages);
-        Assert.False(File.Exists(_archiveFileFullName));
+        //არქივი სამუშაო ფოლდერში რჩება, რომ შემდეგ განახლებაზე მეორედ აღარ მოიქაჩოს
+        Assert.True(File.Exists(_archiveFileFullName));
         Assert.True(File.Exists(Path.Combine(_projectInstallFullPathWithEnv, $"{ProjectName}.dll")));
     }
 
@@ -410,7 +412,7 @@ public sealed class InstallerBaseMessagesTests : IDisposable
             $"Folder {_projectInstallFullPathWithEnv} could not deleted on try 1", "waiting for 3 seconds...",
             $"Try to delete folder {_projectInstallFullPathWithEnv} 2...",
             $"Folder {_projectInstallFullPathWithEnv} deleted successfully"
-        ], _messages.Messages[4..9]);
+        ], _messages.Messages[3..8]);
     }
 
     [Fact]
@@ -1009,7 +1011,7 @@ public sealed class InstallerBaseMessagesTests : IDisposable
         return
         [
             $"Installer project install folder is {_projectInstallFullPathWithEnv}",
-            $"Project files is extracted to {_extractedFilesFolder}", $"Deleting {_archiveFileFullName} file..."
+            $"Project files is extracted to {_extractedFilesFolder}"
         ];
     }
 

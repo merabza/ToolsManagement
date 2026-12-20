@@ -376,14 +376,8 @@ public /*open*/ abstract class InstallerBase : MessageLogger
 
         await LogInfoAndSendMessage("Project files is extracted to {0}", projectFilesFolderFullName, cancellationToken);
 
-        //წავშალოთ გახსნილი არქივი, რადგან ის აღარ გვჭირდება
-        //(შეიძლება ისე გავაკეთო, რომ არ წავშალო არქივი, რადგან მოქაჩვას შეიძლება დრო სჭირდებოდეს
-        //ასეთ შემთხვევაში უნდა შევინარჩუნო არქივების ლიმიტირებული რაოდენობა
-        //და ამ რაოდენობაზე მეტი რაც იქნება, უნდა წაიშალოს)
-        await LogInfoAndSendMessage("Deleting {0} file...", archiveFileFullName, cancellationToken);
-
-        //წაიშალოს ლოკალური ფაილი
-        File.Delete(archiveFileFullName);
+        //გახსნილი არქივი სამუშაო ფოლდერში რჩება, რომ შემდეგ განახლებაზე მეორედ აღარ მოიქაჩოს;
+        //წინა არქივებს წარმატებული ინსტალაციის შემდეგ ApplicationUpdater შლის
 
         //დავადგინოთ პროგრამის ვერსია და დავაბრუნოთ
         string projectMainExeFileName = Path.Combine(projectFilesFolderFullName, $"{projectName}.dll");
@@ -631,14 +625,8 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         await ZipFile.ExtractToDirectoryAsync(archiveFileFullName, projectFilesFolderFullName, cancellationToken);
         await LogInfoAndSendMessage("Project files is extracted to {0}", projectFilesFolderFullName, cancellationToken);
 
-        //წავშალოთ გახსნილი არქივი, რადგან ის აღარ გვჭირდება
-        //(შეიძლება ისე გავაკეთო, რომ არ წავშალო არქივი, რადგან მოქაჩვას შეიძლება დრო სჭირდებოდეს
-        //ასეთ შემთხვევაში უნდა შევინარჩუნო არქივების ლიმიტირებული რაოდენობა
-        //და ამ რაოდენობაზე მეტი რაც იქნება, უნდა წაიშალოს)
-
-        //წაიშალოს ლოკალური ფაილი
-        await LogInfoAndSendMessage("Deleting {0} file...", archiveFileFullName, cancellationToken);
-        File.Delete(archiveFileFullName);
+        //გახსნილი არქივი სამუშაო ფოლდერში რჩება, რომ შემდეგ განახლებაზე მეორედ აღარ მოიქაჩოს;
+        //წინა არქივებს წარმატებული ინსტალაციის შემდეგ ApplicationUpdater შლის
 
         //დავადგინოთ პროგრამის ვერსია და დავაბრუნოთ
         string projectMainExeFileName = Path.Combine(projectFilesFolderFullName, $"{projectName}.dll");

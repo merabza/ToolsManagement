@@ -182,4 +182,20 @@ public static class InstallerErrors
         return Error.Problem(nameof(ServiceIsRunningAndCanNotBeRemoved),
             $"Service {serviceEnvName} is running and can not be removed");
     }
+
+    //აუცილებელი დაინსტალირების გარეშე: არქივის ვერსია უკვე დაინსტალირებულია, ინსტალაცია არ მოხდა. კლიენტი ამ კოდით
+    //იგებს, რომ შეუძლია მომხმარებელს გადაინსტალირება შესთავაზოს
+    public static Error LatestVersionAlreadyInstalled(string projectName, string environmentName, string version)
+    {
+        return Error.Conflict(nameof(LatestVersionAlreadyInstalled),
+            $"The latest version {version} of {projectName}/{environmentName} is already installed");
+    }
+
+    //შეცდომა (ან ValidationError-ის რომელიმე შეცდომა) არის თუ არა LatestVersionAlreadyInstalled
+    public static bool IsLatestVersionAlreadyInstalled(Error error)
+    {
+        return error.Code == nameof(LatestVersionAlreadyInstalled) ||
+               error is ValidationError validationError &&
+               Array.Exists(validationError.Errors, IsLatestVersionAlreadyInstalled);
+    }
 }
