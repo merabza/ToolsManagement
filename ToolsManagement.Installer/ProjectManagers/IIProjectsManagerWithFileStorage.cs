@@ -11,11 +11,12 @@ public interface IIProjectsManagerWithFileStorage // : IDisposable
     ValueTask<Result> UpdateAppParametersFile(string projectName, string environmentName, string appSettingsFileName,
         string parametersFileDateMask, string parametersFileExtension, CancellationToken cancellationToken = default);
 
-    ValueTask<Result<string>> InstallProgram(string projectName, string environmentName, string programArchiveDateMask,
+    //AlreadyInstalled: აუცილებელი დაინსტალირების გარეშე არქივის ვერსია უკვე დაინსტალირებული იყო და ინსტალაცია არ მოხდა
+    ValueTask<Result<ProgramInstallResult>> InstallProgram(string projectName, string environmentName, string programArchiveDateMask,
         string programArchiveExtension, string parametersFileDateMask, string parametersFileExtension,
         string? spaEnvMode, bool forceInstall, CancellationToken cancellationToken = default);
 
-    ValueTask<Result<string>> InstallService(string projectName, string environmentName, string serviceUserName,
+    ValueTask<Result<ProgramInstallResult>> InstallService(string projectName, string environmentName, string serviceUserName,
         string appSettingsFileName, string programArchiveDateMask, string programArchiveExtension,
         string parametersFileDateMask, string parametersFileExtension, string? serviceDescriptionSignature,
         string? projectDescription, IReadOnlyCollection<int> portsToOpen, string? spaEnvMode, bool forceInstall,

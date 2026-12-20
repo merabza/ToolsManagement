@@ -502,6 +502,26 @@ public sealed class InstallerBaseMessagesTests : IDisposable
         ], _messages.Messages);
         Assert.Equal(["StopService", $"ChangeUpdatedSettingsFileOwner {_appSettingsFileFullPath} {ServiceEnvName}",
             "StartService"], installer.Calls);
+        //SupportTools#35: after the stop, every process still running from the main dll is stopped too
+        Assert.Equal([$"{ProjectName} {_projectInstallFullPathWithEnv}"], installer.KilledProcesses);
+    }
+
+    //SupportTools#35: a process that systemd does not control (snap's dotnet, an orphan) survives the stop, keeps the
+    //old settings and the port; the settings file is not replaced while it cannot be stopped
+    [Fact]
+    public async Task RunUpdateSettings_WhenTheProcessCanNotBeKilled_ReturnsTheErrorAndKeepsTheSettings()
+    {
+        // Arrange
+        await CreateInstalledSettings(CreateAppSettings("1"));
+        FakeInstaller installer = CreateInstaller(true, true, "KillProcessByPid");
+
+        // Act
+        Result result = await RunUpdateSettings(installer, CreateAppSettings("2"));
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(CreateAppSettings("1"), await File.ReadAllTextAsync(_appSettingsFileFullPath));
+        Assert.DoesNotContain("StartService", installer.Calls);
     }
 
     [Fact]

@@ -54,6 +54,9 @@ internal sealed class FakeInstaller : InstallerBase
 
     public List<string> Calls { get; } = [];
 
+    //KillProcessByPid-ის გამოძახებები ცალკე: "{projectName} {installFolderPath}"
+    public List<string> KilledProcesses { get; } = [];
+
     public static Error StepFailedError(string step)
     {
         return Error.Problem($"Test{step}Failed", $"{step} failed");
@@ -150,6 +153,13 @@ internal sealed class FakeInstaller : InstallerBase
     {
         Calls.Add($"{WaitForProcessesToExitStep} {projectName} {installFolderPath}");
         return ValueTask.CompletedTask;
+    }
+
+    protected override ValueTask<Result> KillProcessByPid(string serviceEnvName, string projectName,
+        string installFolderPath, CancellationToken cancellationToken = default)
+    {
+        KilledProcesses.Add($"{projectName} {installFolderPath}");
+        return ValueTask.FromResult(Fails("KillProcessByPid", out Result failure) ? failure : Result.Success());
     }
 
     protected override ValueTask<Result> RemoveService(string serviceEnvName,

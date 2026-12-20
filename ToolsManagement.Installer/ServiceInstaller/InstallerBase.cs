@@ -212,6 +212,16 @@ public /*open*/ abstract class InstallerBase : MessageLogger
             {
                 return stopResult.Error;
             }
+
+            //გაჩერების მიუხედავად პროცესი შესაძლოა ცოცხალი დარჩეს, თუ systemd მას არ აკონტროლებს (snap-ის dotnet-ის
+            //პროცესი სერვისის cgroup-ის გარეთაა, ან ობოლი პროცესი წინა განახლებიდან). ასეთი პროცესი ძველ პარამეტრებს
+            //იყენებს და პორტს იკავებს, ამიტომ მთავარი dll-ით გაშვებული ყველა პროცესი ჩერდება, როგორც RunUpdateService-ში
+            Result killProcessResult = await KillProcessByPid(serviceEnvName, projectName, projectInstallFullPath,
+                cancellationToken);
+            if (killProcessResult.IsFailure)
+            {
+                return killProcessResult.Error;
+            }
         }
         else if (IsProcessRunning(projectName))
             //თუ სერვისი არ არის და პროგრამა მაინც გაშვებულია,

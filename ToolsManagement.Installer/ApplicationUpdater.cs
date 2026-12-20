@@ -12,6 +12,7 @@ using ToolsManagement.FileManagersMain;
 using ToolsManagement.Installer.Domain;
 using ToolsManagement.Installer.Errors;
 using ToolsManagement.Installer.ServiceInstaller;
+using WebAgentContracts.WebAgentProjectsApiContracts.V1.Responses;
 
 namespace ToolsManagement.Installer;
 
@@ -140,7 +141,8 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
             messagesDataManager, userName);
     }
 
-    public async Task<Result<string>> UpdateProgram(string projectName, string environmentName, string? spaEnvMode,
+    public async Task<Result<ProgramInstallResult>> UpdateProgram(string projectName, string environmentName,
+        string? spaEnvMode,
         bool forceInstall, CancellationToken cancellationToken = default)
     {
         await LogInfoAndSendMessage(
@@ -165,22 +167,18 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
             : await GetAlreadyInstalledVersion(archiveFileName, projectName, environmentName, cancellationToken);
         if (installedVersion is not null)
         {
-            return InstallerErrors.LatestVersionAlreadyInstalled(projectName, environmentName, installedVersion);
+            return new ProgramInstallResult(installedVersion, true);
         }
 
         Result<string> installResult = await _installer.RunUpdateApplication(archiveFileName, projectName,
             environmentName, _applicationUpdaterParameters.FilesUserName,
             _applicationUpdaterParameters.FilesUsersGroupName, _applicationUpdaterParameters.InstallerWorkFolder,
             _applicationUpdaterParameters.InstallFolder, cancellationToken);
-        if (installResult.IsSuccess)
-        {
-            await RemoveOlderLocalArchives(projectName, spaEnvMode, archiveFileName, cancellationToken);
-        }
-
-        return installResult;
+        return await InstalledResult(installResult, projectName, spaEnvMode, archiveFileName, cancellationToken);
     }
 
-    public async Task<Result<string>> UpdateServiceWithParameters(string projectName, string environmentName,
+    public async Task<Result<ProgramInstallResult>> UpdateServiceWithParameters(string projectName,
+        string environmentName,
         string serviceUserName, string? appSettingsFileName, string? serviceDescriptionSignature,
         string? projectDescription, IReadOnlyCollection<int> portsToOpen, string? spaEnvMode, bool forceInstall,
         CancellationToken cancellationToken = default)
@@ -240,7 +238,7 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
                 }
             }
 
-            return InstallerErrors.LatestVersionAlreadyInstalled(projectName, environmentName, installedVersion);
+            return new ProgramInstallResult(installedVersion, true);
         }
 
         string resolvedServiceUserName = ResolveServiceUserName(serviceUserName);
@@ -250,12 +248,20 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
             _applicationUpdaterParameters.FilesUsersGroupName, _applicationUpdaterParameters.InstallerWorkFolder,
             _applicationUpdaterParameters.InstallFolder, serviceDescriptionSignature, projectDescription, portsToOpen,
             cancellationToken);
-        if (installResult.IsSuccess)
+        return await InstalledResult(installResult, projectName, spaEnvMode, archiveFileName, cancellationToken);
+    }
+
+    //წარმატებული ინსტალაციის შემდეგ სამუშაო ფოლდერში მხოლოდ დაინსტალირებული არქივი რჩება
+    private async Task<Result<ProgramInstallResult>> InstalledResult(Result<string> installResult,
+        string projectName, string? spaEnvMode, string archiveFileName, CancellationToken cancellationToken)
+    {
+        if (installResult.IsFailure)
         {
-            await RemoveOlderLocalArchives(projectName, spaEnvMode, archiveFileName, cancellationToken);
+            return installResult.Error;
         }
 
-        return installResult;
+        await RemoveOlderLocalArchives(projectName, spaEnvMode, archiveFileName, cancellationToken);
+        return new ProgramInstallResult(installResult.Value, false);
     }
 
     //გაცვლის ფაილსაცავში {ProjectName}-{Runtime}-[{SpaEnvMode}-] სახელით არსებული საინსტალაციო არქივებიდან ყველაზე

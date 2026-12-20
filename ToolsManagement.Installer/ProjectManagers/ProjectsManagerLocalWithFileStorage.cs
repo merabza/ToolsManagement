@@ -56,7 +56,7 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
             cancellationToken);
     }
 
-    public async ValueTask<Result<string>> InstallProgram(string projectName, string environmentName,
+    public async ValueTask<Result<ProgramInstallResult>> InstallProgram(string projectName, string environmentName,
         string programArchiveDateMask, string programArchiveExtension, string parametersFileDateMask,
         string parametersFileExtension, string? spaEnvMode, bool forceInstall,
         CancellationToken cancellationToken = default)
@@ -78,7 +78,7 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
             cancellationToken);
     }
 
-    public async ValueTask<Result<string>> InstallService(string projectName, string environmentName,
+    public async ValueTask<Result<ProgramInstallResult>> InstallService(string projectName, string environmentName,
         string serviceUserName, string appSettingsFileName, string programArchiveDateMask,
         string programArchiveExtension, string parametersFileDateMask, string parametersFileExtension,
         string? serviceDescriptionSignature, string? projectDescription, IReadOnlyCollection<int> portsToOpen,
@@ -97,7 +97,7 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
         }
 
         ApplicationUpdater applicationUpdater = applicationUpdaterCreateResult.Value;
-        Result<string> updateServiceWithParametersResult = await applicationUpdater.UpdateServiceWithParameters(
+        Result<ProgramInstallResult> updateServiceWithParametersResult = await applicationUpdater.UpdateServiceWithParameters(
             projectName, environmentName, serviceUserName, appSettingsFileName, serviceDescriptionSignature,
             projectDescription, portsToOpen, spaEnvMode, forceInstall, cancellationToken);
         return updateServiceWithParametersResult;
