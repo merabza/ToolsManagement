@@ -17,4 +17,10 @@ public interface IProjectsManager
 
     ValueTask<Result> StartService(string projectName, string environmentName,
         CancellationToken cancellationToken = default);
+
+    //საიტის გადართვა დროებით გვერდზე („მიმდინარეობს სამუშაოები“); pageContent გვერდის სრული ტექსტია
+    ValueTask<Result> TurnOnMaintenancePage(string siteDomain, string pageContent,
+        CancellationToken cancellationToken = default);
+
+    ValueTask<Result> TurnOffMaintenancePage(string siteDomain, CancellationToken cancellationToken = default);
 }

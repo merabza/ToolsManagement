@@ -32,4 +32,15 @@ public sealed class ProjectsManagerRemote : IProjectsManager
     {
         return _projectsApiClient.StartService(projectName, environmentName, cancellationToken);
     }
+
+    public ValueTask<Result> TurnOnMaintenancePage(string siteDomain, string pageContent,
+        CancellationToken cancellationToken = default)
+    {
+        return _projectsApiClient.TurnOnMaintenancePage(siteDomain, pageContent, cancellationToken);
+    }
+
+    public ValueTask<Result> TurnOffMaintenancePage(string siteDomain, CancellationToken cancellationToken = default)
+    {
+        return _projectsApiClient.TurnOffMaintenancePage(siteDomain, cancellationToken);
+    }
 }

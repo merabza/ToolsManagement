@@ -1,9 +1,11 @@
-﻿using System.Threading;
+﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SystemTools.SharedKernel;
 using SystemTools.SystemToolsShared;
 using ToolsManagement.Installer.Errors;
+using ToolsManagement.Installer.Maintenance;
 using ToolsManagement.Installer.ServiceInstaller;
 
 // ReSharper disable ConvertToPrimaryConstructor
@@ -77,6 +79,30 @@ public sealed class ProjectsManagerLocal : IProjectsManager
         return startResult.IsSuccess
             ? Result.Success()
             : Result.Failure(ProjectManagersErrors.ServiceCanNotBeStarted(projectName, environmentName));
+    }
+
+    public async ValueTask<Result> TurnOnMaintenancePage(string siteDomain, string pageContent,
+        CancellationToken cancellationToken = default)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return MaintenancePageErrors.OnlyLinuxIsSupported;
+        }
+
+        var switcher = new MaintenancePageSwitcher(_logger, _useConsole, _messagesDataManager, _userName);
+        return await switcher.TurnOn(siteDomain, pageContent, cancellationToken);
+    }
+
+    public async ValueTask<Result> TurnOffMaintenancePage(string siteDomain,
+        CancellationToken cancellationToken = default)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return MaintenancePageErrors.OnlyLinuxIsSupported;
+        }
+
+        var switcher = new MaintenancePageSwitcher(_logger, _useConsole, _messagesDataManager, _userName);
+        return await switcher.TurnOff(siteDomain, cancellationToken);
     }
 
     public async ValueTask<Result> RemoveProject(string projectName, string environmentName,
