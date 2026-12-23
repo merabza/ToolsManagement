@@ -14,6 +14,9 @@ internal interface IWindowsServiceSystem
     //სერვისის მდგომარეობა; null, თუ ასეთი სერვისი დარეგისტრირებული არ არის
     ServiceControllerStatus? GetServiceStatus(string serviceName);
 
+    //true, თუ სერვისის გაშვების ტიპი Disabled-ია (ასეთ სერვისს Windows არ უშვებს); false, თუ სერვისი არ არსებობს
+    bool IsServiceDisabled(string serviceName);
+
     //აჩერებს სერვისს, ელოდება გაჩერებას და აბრუნებს მის ახალ მდგომარეობას
     ServiceControllerStatus StopService(string serviceName);
 

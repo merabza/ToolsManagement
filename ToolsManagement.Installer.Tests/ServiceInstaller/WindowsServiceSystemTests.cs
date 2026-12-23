@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Management.Automation;
 using System.Runtime.Versioning;
 using System.ServiceProcess;
@@ -35,6 +36,20 @@ public sealed class WindowsServiceSystemTests
         // Act / Assert
         Assert.Equal(ServiceControllerStatus.Running, _system.GetServiceStatus(RunningServiceName));
         Assert.Null(_system.GetServiceStatus(MissingName));
+    }
+
+    //გამორთული სერვისი ყველა Windows-ზე არის, მაგრამ სახელი განსხვავდება, ამიტომ პირველივე ნაპოვნი მოწმდება
+    [NonAdminWindowsFact]
+    public void IsServiceDisabled_ReturnsTrueOnlyForADisabledService()
+    {
+        // Arrange
+        string disabledServiceName = ServiceController.GetServices()
+            .First(s => s.StartType == ServiceStartMode.Disabled).ServiceName;
+
+        // Act / Assert
+        Assert.True(_system.IsServiceDisabled(disabledServiceName));
+        Assert.False(_system.IsServiceDisabled(RunningServiceName));
+        Assert.False(_system.IsServiceDisabled(MissingName));
     }
 
     [NonAdminWindowsFact]

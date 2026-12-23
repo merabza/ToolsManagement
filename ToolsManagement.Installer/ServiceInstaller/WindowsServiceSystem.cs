@@ -47,6 +47,17 @@ internal sealed class WindowsServiceSystem : IWindowsServiceSystem
 #pragma warning restore CA1416 // Validate platform compatibility
     }
 
+    //HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\{serviceName}-ის Start
+    public bool IsServiceDisabled(string serviceName)
+    {
+#pragma warning disable CA1416 // Validate platform compatibility
+        // ReSharper disable once using
+        using RegistryKey? regKey =
+            Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\services\{serviceName}");
+        return regKey?.GetValue("Start") is (int)ServiceStartMode.Disabled;
+#pragma warning restore CA1416 // Validate platform compatibility
+    }
+
     public ServiceControllerStatus StopService(string serviceName)
     {
 #pragma warning disable CA1416 // Validate platform compatibility

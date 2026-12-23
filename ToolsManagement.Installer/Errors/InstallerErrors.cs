@@ -127,6 +127,17 @@ public static class InstallerErrors
         return Error.Problem(nameof(ServiceCanNotBeStarted), $"Service with name {serviceEnvName} can not be started");
     }
 
+    public static Error ServiceIsDisabled(string serviceEnvName)
+    {
+        return Error.Problem(nameof(ServiceIsDisabled),
+            $"Service {serviceEnvName} is disabled and can not be started. Change its startup type and try again");
+    }
+
+    public static Error ServiceCanNotBeEnabled(string serviceEnvName)
+    {
+        return Error.Problem(nameof(ServiceCanNotBeEnabled), $"Service {serviceEnvName} can not be enabled");
+    }
+
     public static Error PortCanNotBeOpened(int port, string serviceEnvName)
     {
         return Error.Problem(nameof(PortCanNotBeOpened), $"Port {port} for service {serviceEnvName} can not be opened");

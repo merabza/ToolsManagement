@@ -1,4 +1,5 @@
-﻿using System.Threading;
+﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using ParametersManagement.LibFileParameters.Models;
@@ -29,7 +30,8 @@ public sealed class AppParametersFileUpdater : ApplicationUpdaterBase
     public static async ValueTask<AppParametersFileUpdater?> Create(string appName, ILogger logger, bool useConsole,
         string parametersFileDateMask, string parametersFileExtension, FileStorageData fileStorageForUpload,
         string? filesUserName, string? filesUsersGroupName, string? installFolder, string? dotnetRunner,
-        IMessagesDataManager? messagesDataManager, string? userName, CancellationToken cancellationToken = default)
+        IMessagesDataManager? messagesDataManager, string? userName, Func<string, bool>? confirmEnableDisabledService,
+        CancellationToken cancellationToken = default)
     {
         if (messagesDataManager is not null)
         {
@@ -82,6 +84,8 @@ public sealed class AppParametersFileUpdater : ApplicationUpdaterBase
             logger.LogError("Installer does Not Created");
             return null;
         }
+
+        serviceInstaller.ConfirmEnableDisabledService = confirmEnableDisabledService;
 
         var applicationUpdaterParameters = new AppParametersFileUpdaterParameters(fileStorageForUpload,
             parametersFileDateMask, parametersFileExtension, filesUserName, filesUsersGroupName, installFolder);

@@ -15,6 +15,7 @@ internal sealed class FakeWindowsServiceSystem : IWindowsServiceSystem
 {
     public bool IsAdministrator { get; set; }
     public Dictionary<string, ServiceControllerStatus> Services { get; } = [];
+    public HashSet<string> DisabledServices { get; } = [];
     public ServiceControllerStatus StatusAfterStop { get; set; } = ServiceControllerStatus.Stopped;
     public ServiceControllerStatus StatusAfterStart { get; set; } = ServiceControllerStatus.Running;
     public HashSet<string> FirewallRules { get; } = [];
@@ -35,6 +36,11 @@ internal sealed class FakeWindowsServiceSystem : IWindowsServiceSystem
     public ServiceControllerStatus? GetServiceStatus(string serviceName)
     {
         return Services.TryGetValue(serviceName, out ServiceControllerStatus status) ? status : null;
+    }
+
+    public bool IsServiceDisabled(string serviceName)
+    {
+        return DisabledServices.Contains(serviceName);
     }
 
     public ServiceControllerStatus StopService(string serviceName)

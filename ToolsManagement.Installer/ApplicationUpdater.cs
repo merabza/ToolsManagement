@@ -39,7 +39,7 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
         string parametersFileExtension, FileStorageData fileStorageForUpload, string? installerWorkFolder,
         string? filesUserName, string? filesUsersGroupName, string? serviceUserName, string? downloadTempExtension,
         string? installFolder, string? dotnetRunner, IMessagesDataManager? messagesDataManager, string? userName,
-        CancellationToken cancellationToken = default)
+        Func<string, bool>? confirmEnableDisabledService, CancellationToken cancellationToken = default)
     {
         InstallerBase? serviceInstaller = await InstallerFactory.CreateInstaller(logger, useConsole, dotnetRunner,
             messagesDataManager, userName, cancellationToken);
@@ -54,6 +54,8 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
             logger.LogError("Installer was Not Created");
             return ApplicationUpdaterErrors.InstallerWasNotCreated;
         }
+
+        serviceInstaller.ConfirmEnableDisabledService = confirmEnableDisabledService;
 
         if (string.IsNullOrWhiteSpace(installerWorkFolder))
         {

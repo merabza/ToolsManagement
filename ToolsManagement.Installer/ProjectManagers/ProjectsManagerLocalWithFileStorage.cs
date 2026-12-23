@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -17,6 +18,7 @@ namespace ToolsManagement.Installer.ProjectManagers;
 public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithFileStorage
 {
     private readonly string _appName;
+    private readonly Func<string, bool>? _confirmEnableDisabledService;
     private readonly FileStorageData _fileStorageForUpload;
     private readonly LocalInstallerSettingsDomain _localInstallerSettings;
     private readonly ILogger _logger;
@@ -26,8 +28,10 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
 
     public ProjectsManagerLocalWithFileStorage(string appName, ILogger logger, bool useConsole,
         FileStorageData fileStorageForUpload, LocalInstallerSettingsDomain localInstallerSettings,
-        IMessagesDataManager? messagesDataManager, string? userName)
+        IMessagesDataManager? messagesDataManager, string? userName,
+        Func<string, bool>? confirmEnableDisabledService = null)
     {
+        _confirmEnableDisabledService = confirmEnableDisabledService;
         _appName = appName;
         _logger = logger;
         _fileStorageForUpload = fileStorageForUpload;
@@ -45,7 +49,7 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
             parametersFileDateMask, parametersFileExtension, _fileStorageForUpload,
             _localInstallerSettings.FilesUserName, _localInstallerSettings.FilesUsersGroupName,
             _localInstallerSettings.InstallFolder, _localInstallerSettings.DotnetRunner, _messagesDataManager,
-            _userName, cancellationToken);
+            _userName, _confirmEnableDisabledService, cancellationToken);
 
         if (applicationUpdater is null)
         {
@@ -67,7 +71,7 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
             _localInstallerSettings.FilesUserName, _localInstallerSettings.FilesUsersGroupName,
             _localInstallerSettings.ServiceUserName, _localInstallerSettings.DownloadTempExtension,
             _localInstallerSettings.InstallFolder, _localInstallerSettings.DotnetRunner, _messagesDataManager,
-            _userName, cancellationToken);
+            _userName, _confirmEnableDisabledService, cancellationToken);
         if (applicationUpdaterCreateResult.IsFailure)
         {
             return applicationUpdaterCreateResult.Error;
@@ -90,7 +94,7 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
             _localInstallerSettings.FilesUserName, _localInstallerSettings.FilesUsersGroupName,
             _localInstallerSettings.ServiceUserName, _localInstallerSettings.DownloadTempExtension,
             _localInstallerSettings.InstallFolder, _localInstallerSettings.DotnetRunner, _messagesDataManager,
-            _userName, cancellationToken);
+            _userName, _confirmEnableDisabledService, cancellationToken);
         if (applicationUpdaterCreateResult.IsFailure)
         {
             return applicationUpdaterCreateResult.Error;

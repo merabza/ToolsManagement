@@ -24,6 +24,10 @@ public /*open*/ abstract class InstallerBase : MessageLogger
     //ლოდინი ფაილის ან ფოლდერის წაშლის ცდებს შორის; ტესტები მას ამოკლებენ
     internal TimeSpan DeleteRetryDelay { get; init; } = TimeSpan.FromSeconds(3);
 
+    //კითხვა გამორთული სერვისის განახლებამდე: თანხმობისას სერვისი განახლების შემდეგ ირთვება და ეშვება. null, როცა კითხვა
+    //შეუძლებელია (მაგალითად, WebAgent-ში): მაშინ გამორთული სერვისი შეცდომაა და განახლება არ იწყება
+    internal Func<string, bool>? ConfirmEnableDisabledService { get; set; }
+
     protected InstallerBase(bool useConsole, ILogger logger, string runtime, IMessagesDataManager? messagesDataManager,
         string? userName) : base(logger, messagesDataManager, userName, useConsole)
     {
@@ -123,6 +127,42 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         return ValueTask.FromResult(Result.Success());
     }
 
+    //გამორთული სერვისი განახლების ბოლოს ვეღარ გაეშვებოდა. ნაგულისხმევად სერვისი გამორთული არ არის; გადატვირთულია
+    //Windows-ისთვის
+    protected virtual bool IsServiceDisabled(string serviceEnvName)
+    {
+        return false;
+    }
+
+    //გამორთული სერვისის ჩართვა. ნაგულისხმევად არაფერს აკეთებს; გადატვირთულია Windows-ისთვის
+    protected virtual ValueTask<Result> EnableService(string serviceEnvName,
+        CancellationToken cancellationToken = default)
+    {
+        return ValueTask.FromResult(Result.Success());
+    }
+
+    //სერვისის განახლების დაწყებამდე: true, თუ სერვისი გამორთულია და მომხმარებელი დათანხმდა, რომ განახლების შემდეგ
+    //ჩაირთოს; უარისას ან როცა კითხვა შეუძლებელია, შეცდომა და განახლება არ იწყება
+    private async ValueTask<Result<bool>> MustEnableServiceAfterUpdate(string serviceEnvName,
+        CancellationToken cancellationToken)
+    {
+        if (!IsServiceDisabled(serviceEnvName))
+        {
+            return false;
+        }
+
+        if (ConfirmEnableDisabledService is not null && ConfirmEnableDisabledService(
+                $"Service {serviceEnvName} is disabled. Continue, and enable and start it after the update?"))
+        {
+            await LogInfoAndSendMessage("Service {0} is disabled and will be enabled after the update",
+                serviceEnvName, cancellationToken);
+            return true;
+        }
+
+        return await LogErrorAndSendMessageFromError(InstallerErrors.ServiceIsDisabled(serviceEnvName),
+            cancellationToken);
+    }
+
     //ფოლდერის წაშლა მთელი შიგთავსით; შეცდომისას, Directory.Delete-ის მსგავსად, გამონაკლისს ისვრის. ნაგულისხმევად
     //Directory.Delete-ს იძახებს (Windows). Linux-ზე root-ის ინსტალერი ისეთ ფოლდერებსაც შლის, რომლებშიც ფაილების
     //მომხმარებელს ჩაწერა შეუძლია, ამიტომ იქ წაშლა ისე ხდება, რომ ამ მომხმარებელმა ის ფოლდერის გარეთ ვერ გადაამისამართოს
@@ -188,6 +228,13 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         //ამ ბოლო შემთხვევაზე ყურადღებას არ ვამახვილებთ, იმისათვის, რომ შესაძლებელი იყოს ასეთი "არასწორი" პროგრამების პარამეტრები განახლდეს.
 
         string serviceEnvName = GetServiceEnvName(projectName, environmentName);
+
+        //თანხმობის გარეშე გამორთულ სერვისსა და მის პარამეტრების ფაილს არ ვეხებით
+        Result<bool> mustEnableResult = await MustEnableServiceAfterUpdate(serviceEnvName, cancellationToken);
+        if (mustEnableResult.IsFailure)
+        {
+            return mustEnableResult.Error;
+        }
 
         Result stopResult = await Stop(serviceEnvName, cancellationToken);
         if (!string.IsNullOrWhiteSpace(serviceEnvName))
@@ -282,6 +329,15 @@ public /*open*/ abstract class InstallerBase : MessageLogger
                 InstallerErrors.FileOwnerCanNotBeChanged(appSettingsFileFullPath), cancellationToken);
         }
 
+        if (mustEnableResult.Value)
+        {
+            Result enableResult = await EnableService(serviceEnvName, cancellationToken);
+            if (enableResult.IsFailure)
+            {
+                return enableResult.Error;
+            }
+        }
+
         //თუ სერვისია, გავუშვათ ეს სერვისი და დავრწმუნდეთ, რომ გაეშვა.
         Result startResult = await Start(serviceEnvName, cancellationToken);
         if (startResult.IsSuccess)
@@ -358,6 +414,14 @@ public /*open*/ abstract class InstallerBase : MessageLogger
             return checkDataFoldersResult.Error;
         }
 
+        //თანხმობის გარეშე გამორთული სერვისის ინსტალაცია არ იწყება და დაინსტალირებულ ფაილებს არ ვეხებით
+        string serviceEnvName = GetServiceEnvName(projectName, environmentName);
+        Result<bool> mustEnableResult = await MustEnableServiceAfterUpdate(serviceEnvName, cancellationToken);
+        if (mustEnableResult.IsFailure)
+        {
+            return mustEnableResult.Error;
+        }
+
         string projectInstallFullPathWithEnv = Path.Combine(projectInstallFullPath, environmentName);
 
         await LogInfoAndSendMessage("Installer project install folder is {0}", projectInstallFullPathWithEnv,
@@ -394,7 +458,6 @@ public /*open*/ abstract class InstallerBase : MessageLogger
 
         string? assemblyVersion = AssemblyName.GetAssemblyName(projectMainExeFileName).Version?.ToString();
 
-        string serviceEnvName = GetServiceEnvName(projectName, environmentName);
         //დავადგინოთ არსებობს თუ არა სერვისების სიაში სერვისი სახელით {serviceEnvName}
         bool serviceExists = IsServiceExists(serviceEnvName);
         if (serviceExists)
@@ -585,6 +648,15 @@ public /*open*/ abstract class InstallerBase : MessageLogger
             {
                 return await LogErrorAndSendMessageFromError(InstallerErrors.PortCanNotBeOpened(port, serviceEnvName),
                     cancellationToken);
+            }
+        }
+
+        if (mustEnableResult.Value)
+        {
+            Result enableResult = await EnableService(serviceEnvName, cancellationToken);
+            if (enableResult.IsFailure)
+            {
+                return enableResult.Error;
             }
         }
 

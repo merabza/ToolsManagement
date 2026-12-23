@@ -213,6 +213,92 @@ public sealed class InstallerBaseMessagesTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_projectInstallFullPathWithEnv, "old.txt")));
     }
 
+    //უარისას ან როცა კითხვა შეუძლებელია, განახლება სერვისის გაჩერებამდე და ფაილების წაშლამდე ჩერდება
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RunUpdateService_WhenServiceIsDisabledWithoutConsent_ReturnsErrorBeforeTouchingTheService(
+        bool canAsk)
+    {
+        // Arrange
+        CreateArchiveAndInstalledFolder();
+        FakeInstaller installer = CreateInstaller(true, true);
+        installer.ServiceIsDisabled = true;
+        installer.ConfirmEnableDisabledService = canAsk ? _ => false : null;
+
+        // Act
+        Result<string> result = await RunUpdateService(installer, [5000]);
+
+        // Assert
+        Assert.Equal(InstallerErrors.ServiceIsDisabled(ServiceEnvName), result.Error);
+        Assert.DoesNotContain("StopService", installer.Calls);
+        Assert.DoesNotContain("EnableService", installer.Calls);
+        Assert.Empty(installer.KilledProcesses);
+        Assert.False(Directory.Exists(_extractedFilesFolder));
+        Assert.True(File.Exists(Path.Combine(_projectInstallFullPathWithEnv, "old.txt")));
+    }
+
+    [Fact]
+    public async Task RunUpdateService_WhenServiceIsDisabledAndUserAgrees_EnablesItAfterTheUpdateAndStartsIt()
+    {
+        // Arrange
+        CreateArchiveAndInstalledFolder();
+        var questions = new List<string>();
+        FakeInstaller installer = CreateInstaller(true, false);
+        installer.ServiceIsDisabled = true;
+        installer.ConfirmEnableDisabledService = question =>
+        {
+            questions.Add(question);
+            return true;
+        };
+
+        // Act
+        Result<string> result = await RunUpdateService(installer, [5000]);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal([
+            $"Service {ServiceEnvName} is disabled. Continue, and enable and start it after the update?"
+        ], questions);
+        Assert.Equal(["OpenPort 5000", "EnableService", "StartService"], installer.Calls[^3..]);
+        Assert.False(File.Exists(Path.Combine(_projectInstallFullPathWithEnv, "old.txt")));
+    }
+
+    [Fact]
+    public async Task RunUpdateService_WhenServiceCanNotBeEnabled_ReturnsErrorWithoutStarting()
+    {
+        // Arrange
+        CreateArchiveAndInstalledFolder();
+        FakeInstaller installer = CreateInstaller(true, false, "EnableService");
+        installer.ServiceIsDisabled = true;
+        installer.ConfirmEnableDisabledService = _ => true;
+
+        // Act
+        Result<string> result = await RunUpdateService(installer, []);
+
+        // Assert
+        Assert.Equal(FakeInstaller.StepFailedError("EnableService"), result.Error);
+        Assert.DoesNotContain("StartService", installer.Calls);
+    }
+
+    [Fact]
+    public async Task RunUpdateService_WhenServiceIsNotDisabled_DoesNotAsk()
+    {
+        // Arrange
+        CreateArchiveAndInstalledFolder();
+        bool asked = false;
+        FakeInstaller installer = CreateInstaller(true, true);
+        installer.ConfirmEnableDisabledService = _ => asked = true;
+
+        // Act
+        Result<string> result = await RunUpdateService(installer, []);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.False(asked);
+        Assert.DoesNotContain("EnableService", installer.Calls);
+    }
+
     [Fact]
     public async Task RunUpdateService_WhenServiceFolderOwnerCanNotBeChanged_ReturnsError()
     {
@@ -522,6 +608,60 @@ public sealed class InstallerBaseMessagesTests : IDisposable
         Assert.True(result.IsFailure);
         Assert.Equal(CreateAppSettings("1"), await File.ReadAllTextAsync(_appSettingsFileFullPath));
         Assert.DoesNotContain("StartService", installer.Calls);
+    }
+
+    [Fact]
+    public async Task RunUpdateSettings_WhenServiceIsDisabledAndUserAgrees_EnablesItAfterTheUpdateAndStartsIt()
+    {
+        // Arrange
+        await CreateInstalledSettings(CreateAppSettings("1"));
+        FakeInstaller installer = CreateInstaller(true, false);
+        installer.ServiceIsDisabled = true;
+        installer.ConfirmEnableDisabledService = _ => true;
+
+        // Act
+        Result result = await RunUpdateSettings(installer, CreateAppSettings("2"));
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["EnableService", "StartService"], installer.Calls[^2..]);
+        OwnerOnlyFile.AllowCurrentUserToRead(_appSettingsFileFullPath);
+        Assert.Equal(CreateAppSettings("2"), await File.ReadAllTextAsync(_appSettingsFileFullPath));
+    }
+
+    [Fact]
+    public async Task RunUpdateSettings_WhenServiceCanNotBeEnabled_ReturnsErrorWithoutStarting()
+    {
+        // Arrange
+        await CreateInstalledSettings(CreateAppSettings("1"));
+        FakeInstaller installer = CreateInstaller(true, false, "EnableService");
+        installer.ServiceIsDisabled = true;
+        installer.ConfirmEnableDisabledService = _ => true;
+
+        // Act
+        Result result = await RunUpdateSettings(installer, CreateAppSettings("2"));
+
+        // Assert
+        Assert.Equal(FakeInstaller.StepFailedError("EnableService"), result.Error);
+        Assert.DoesNotContain("StartService", installer.Calls);
+    }
+
+    [Fact]
+    public async Task RunUpdateSettings_WhenServiceIsDisabledWithoutConsent_ReturnsErrorAndKeepsTheSettings()
+    {
+        // Arrange
+        await CreateInstalledSettings(CreateAppSettings("1"));
+        FakeInstaller installer = CreateInstaller(true, true);
+        installer.ServiceIsDisabled = true;
+        installer.ConfirmEnableDisabledService = _ => false;
+
+        // Act
+        Result result = await RunUpdateSettings(installer, CreateAppSettings("2"));
+
+        // Assert
+        Assert.Equal(InstallerErrors.ServiceIsDisabled(ServiceEnvName), result.Error);
+        Assert.Empty(installer.Calls);
+        Assert.Equal(CreateAppSettings("1"), await File.ReadAllTextAsync(_appSettingsFileFullPath));
     }
 
     [Fact]

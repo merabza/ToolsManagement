@@ -106,6 +106,31 @@ public sealed class WindowsServiceInstaller : InstallerBase
         return status is not null && !IsStoppedOrStopPending(status);
     }
 
+    //გამორთულ (Disabled) სერვისს Windows არ უშვებს
+    protected override bool IsServiceDisabled(string serviceEnvName)
+    {
+        return _system.IsServiceDisabled(serviceEnvName);
+    }
+
+    //გაშვების ტიპი ისეთივე ხდება, როგორითაც RegisterService ახალ სერვისს არეგისტრირებს
+    protected override async ValueTask<Result> EnableService(string serviceEnvName,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_system.IsRunningAsAdministrator())
+        {
+            return await LogErrorAndSendMessageFromError(
+                InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "enabled"), cancellationToken);
+        }
+
+        await LogInfoAndSendMessage("Enabling the {0} service...", serviceEnvName, cancellationToken);
+
+        return await InvokePowerShellAndCheckErrors("Set-Service",
+        [
+            new KeyValuePair<string, string>("Name", serviceEnvName),
+            new KeyValuePair<string, string>("StartupType", "Automatic")
+        ], nameof(EnableService), nameof(InstallerErrors.ServiceCanNotBeEnabled), cancellationToken);
+    }
+
     //გაშვებულ სერვისს არ ვშლით. დაურეგისტრირებელი სერვისის წაშლას Remove-Service თვითონ უარყოფს
     protected override async ValueTask<Result> RemoveService(string serviceEnvName,
         CancellationToken cancellationToken = default)
@@ -165,6 +190,12 @@ public sealed class WindowsServiceInstaller : InstallerBase
         if (currentStatus is not null && !IsStoppedOrStopPending(currentStatus))
         {
             return Result.Success();
+        }
+
+        if (IsServiceDisabled(serviceEnvName))
+        {
+            return await LogErrorAndSendMessageFromError(InstallerErrors.ServiceIsDisabled(serviceEnvName),
+                cancellationToken);
         }
 
         if (!_system.IsRunningAsAdministrator())

@@ -43,6 +43,9 @@ internal sealed class FakeInstaller : InstallerBase
     //IsServiceRegisteredProperly)
     public HashSet<string> FailingSteps { get; } = [];
 
+    //IsServiceDisabled-ის შედეგი
+    public bool ServiceIsDisabled { get; set; }
+
     //IsServiceRegisteredProperly-ის შედეგი
     public bool RegisteredProperly { get; init; } = true;
 
@@ -160,6 +163,18 @@ internal sealed class FakeInstaller : InstallerBase
     {
         KilledProcesses.Add($"{projectName} {installFolderPath}");
         return ValueTask.FromResult(Fails("KillProcessByPid", out Result failure) ? failure : Result.Success());
+    }
+
+    protected override bool IsServiceDisabled(string serviceEnvName)
+    {
+        return ServiceIsDisabled;
+    }
+
+    protected override ValueTask<Result> EnableService(string serviceEnvName,
+        CancellationToken cancellationToken = default)
+    {
+        Calls.Add("EnableService");
+        return ValueTask.FromResult(Fails("EnableService", out Result failure) ? failure : Result.Success());
     }
 
     protected override ValueTask<Result> RemoveService(string serviceEnvName,

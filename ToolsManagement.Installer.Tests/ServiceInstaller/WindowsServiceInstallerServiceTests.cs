@@ -297,6 +297,48 @@ public sealed class WindowsServiceInstallerServiceTests : IDisposable
         ], _messages.Messages);
     }
 
+    // ---------- EnableService ----------
+
+    [Fact]
+    public async Task EnableService_WithoutAdminRights_ReturnsError()
+    {
+        // Act
+        Result result = await InvokeAsync("EnableService", ServiceName, CancellationToken.None);
+
+        // Assert
+        AssertError(InstallerErrors.ServiceActionRequiresAdminRights(ServiceName, "enabled"), result);
+        Assert.Empty(_system.Calls);
+    }
+
+    [Fact]
+    public async Task EnableService_SetsAutomaticStartupType()
+    {
+        // Arrange
+        _system.IsAdministrator = true;
+
+        // Act
+        Result result = await InvokeAsync("EnableService", ServiceName, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal([$"Set-Service Name={ServiceName}; StartupType=Automatic"], _system.Calls);
+        Assert.Equal([$"Enabling the {ServiceName} service..."], _messages.Messages);
+    }
+
+    [Fact]
+    public async Task EnableService_WhenPowerShellWritesAnError_ReturnsIt()
+    {
+        // Arrange
+        _system.IsAdministrator = true;
+        _system.PowerShellResult = new PowerShellCommandResult(null, ["cannot enable"]);
+
+        // Act
+        Result result = await InvokeAsync("EnableService", ServiceName, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(Error.Problem(nameof(InstallerErrors.ServiceCanNotBeEnabled), "cannot enable"), result.Error);
+    }
+
     // ---------- StartService ----------
 
     [Theory]
@@ -314,6 +356,22 @@ public sealed class WindowsServiceInstallerServiceTests : IDisposable
         Assert.True(result.IsSuccess);
         Assert.Empty(_system.Calls);
         Assert.Empty(_messages.Messages);
+    }
+
+    [Fact]
+    public async Task StartService_WhenServiceIsDisabled_ReturnsErrorWithoutStarting()
+    {
+        // Arrange
+        _system.IsAdministrator = true;
+        _system.Services[ServiceName] = ServiceControllerStatus.Stopped;
+        _system.DisabledServices.Add(ServiceName);
+
+        // Act
+        Result result = await InvokeAsync("StartService", ServiceName, CancellationToken.None);
+
+        // Assert
+        AssertError(InstallerErrors.ServiceIsDisabled(ServiceName), result);
+        Assert.Empty(_system.Calls);
     }
 
     [Fact]
