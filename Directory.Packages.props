@@ -30,8 +30,8 @@
     <PackageVersion Include="SystemTools.BackgroundTasks" Version="1.0.9854.23417" />
     <PackageVersion Include="SystemTools.SharedKernel" Version="1.0.9854.23417" />
     <PackageVersion Include="SystemTools.SystemToolsShared" Version="1.0.9854.23417" />
-    <PackageVersion Include="WebAgentContracts.WebAgentDatabasesApiContracts" Version="1.0.9854.41143" />
-    <PackageVersion Include="WebAgentContracts.WebAgentProjectsApiContracts" Version="1.0.9854.41143" />
+    <PackageVersion Include="WebAgentContracts.WebAgentDatabasesApiContracts" Version="1.0.9855.39692" />
+    <PackageVersion Include="WebAgentContracts.WebAgentProjectsApiContracts" Version="1.0.9855.39692" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
