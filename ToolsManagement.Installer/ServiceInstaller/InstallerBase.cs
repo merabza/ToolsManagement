@@ -21,18 +21,18 @@ public /*open*/ abstract class InstallerBase : MessageLogger
 {
     public readonly string Runtime;
 
+    protected InstallerBase(bool useConsole, ILogger logger, string runtime, IMessagesDataManager? messagesDataManager,
+        string? userName) : base(logger, messagesDataManager, userName, useConsole)
+    {
+        Runtime = runtime;
+    }
+
     //ლოდინი ფაილის ან ფოლდერის წაშლის ცდებს შორის; ტესტები მას ამოკლებენ
     internal TimeSpan DeleteRetryDelay { get; init; } = TimeSpan.FromSeconds(3);
 
     //კითხვა გამორთული სერვისის განახლებამდე: თანხმობისას სერვისი განახლების შემდეგ ირთვება და ეშვება. null, როცა კითხვა
     //შეუძლებელია (მაგალითად, WebAgent-ში): მაშინ გამორთული სერვისი შეცდომაა და განახლება არ იწყება
     internal Func<string, bool>? ConfirmEnableDisabledService { get; set; }
-
-    protected InstallerBase(bool useConsole, ILogger logger, string runtime, IMessagesDataManager? messagesDataManager,
-        string? userName) : base(logger, messagesDataManager, userName, useConsole)
-    {
-        Runtime = runtime;
-    }
 
     protected abstract ValueTask<Result<bool>> IsServiceRegisteredProperly(string projectName, string serviceEnvName,
         string serviceUserName, string installFolderPath, string? serviceDescriptionSignature,
@@ -154,8 +154,8 @@ public /*open*/ abstract class InstallerBase : MessageLogger
         if (ConfirmEnableDisabledService is not null && ConfirmEnableDisabledService(
                 $"Service {serviceEnvName} is disabled. Continue, and enable and start it after the update?"))
         {
-            await LogInfoAndSendMessage("Service {0} is disabled and will be enabled after the update",
-                serviceEnvName, cancellationToken);
+            await LogInfoAndSendMessage("Service {0} is disabled and will be enabled after the update", serviceEnvName,
+                cancellationToken);
             return true;
         }
 

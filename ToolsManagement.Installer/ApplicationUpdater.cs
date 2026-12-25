@@ -144,8 +144,7 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
     }
 
     public async Task<Result<ProgramInstallResult>> UpdateProgram(string projectName, string environmentName,
-        string? spaEnvMode,
-        bool forceInstall, CancellationToken cancellationToken = default)
+        string? spaEnvMode, bool forceInstall, CancellationToken cancellationToken = default)
     {
         await LogInfoAndSendMessage(
             "starting UpdateProgramWithParameters with parameters: projectName={0}, environmentName={1}, forceInstall={2}",
@@ -180,10 +179,9 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
     }
 
     public async Task<Result<ProgramInstallResult>> UpdateServiceWithParameters(string projectName,
-        string environmentName,
-        string serviceUserName, string? appSettingsFileName, string? serviceDescriptionSignature,
-        string? projectDescription, IReadOnlyCollection<int> portsToOpen, string? spaEnvMode, bool forceInstall,
-        CancellationToken cancellationToken = default)
+        string environmentName, string serviceUserName, string? appSettingsFileName,
+        string? serviceDescriptionSignature, string? projectDescription, IReadOnlyCollection<int> portsToOpen,
+        string? spaEnvMode, bool forceInstall, CancellationToken cancellationToken = default)
     {
         await LogInfoAndSendMessage(
             "starting UpdateProgramWithParameters with parameters: projectName={0}, environmentName={1}, serviceUserName={2}, forceInstall={3}",
@@ -245,8 +243,8 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
 
         string resolvedServiceUserName = ResolveServiceUserName(serviceUserName);
 
-        Result<string> installResult = await _installer.RunUpdateService(archiveFileName, projectName,
-            environmentName, appSettingsFile, resolvedServiceUserName, _applicationUpdaterParameters.FilesUserName,
+        Result<string> installResult = await _installer.RunUpdateService(archiveFileName, projectName, environmentName,
+            appSettingsFile, resolvedServiceUserName, _applicationUpdaterParameters.FilesUserName,
             _applicationUpdaterParameters.FilesUsersGroupName, _applicationUpdaterParameters.InstallerWorkFolder,
             _applicationUpdaterParameters.InstallFolder, serviceDescriptionSignature, projectDescription, portsToOpen,
             cancellationToken);
@@ -254,8 +252,8 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
     }
 
     //წარმატებული ინსტალაციის შემდეგ სამუშაო ფოლდერში მხოლოდ დაინსტალირებული არქივი რჩება
-    private async Task<Result<ProgramInstallResult>> InstalledResult(Result<string> installResult,
-        string projectName, string? spaEnvMode, string archiveFileName, CancellationToken cancellationToken)
+    private async Task<Result<ProgramInstallResult>> InstalledResult(Result<string> installResult, string projectName,
+        string? spaEnvMode, string archiveFileName, CancellationToken cancellationToken)
     {
         if (installResult.IsFailure)
         {
@@ -284,8 +282,8 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
         string dateMask = _applicationUpdaterParameters.ProgramArchiveDateMask;
         string suffix = _applicationUpdaterParameters.ProgramArchiveExtension;
 
-        await LogInfoAndSendMessage("Archive file parameters: prefix={0}, dateMask={1}, suffix={2}", prefix,
-            dateMask, suffix, cancellationToken);
+        await LogInfoAndSendMessage("Archive file parameters: prefix={0}, dateMask={1}, suffix={2}", prefix, dateMask,
+            suffix, cancellationToken);
 
         BuFileInfo? lastFileInfo = exchangeFileManager.GetLastFileInfo(prefix, dateMask, suffix);
         if (lastFileInfo == null)
@@ -299,8 +297,7 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
         //თუ ფაილი უკვე მოქაჩულია, მეორედ მისი მოქაჩვა საჭირო არ არის
         if (File.Exists(localArchiveFileName))
         {
-            await LogInfoAndSendMessage("Archive {0} is already downloaded", lastFileInfo.FileName,
-                cancellationToken);
+            await LogInfoAndSendMessage("Archive {0} is already downloaded", lastFileInfo.FileName, cancellationToken);
             return lastFileInfo.FileName;
         }
 
@@ -334,8 +331,8 @@ public sealed class ApplicationUpdater : ApplicationUpdaterBase
             return null;
         }
 
-        await LogWarningAndSendMessage("Version {0} is already installed, the installation is skipped",
-            archiveVersion, cancellationToken);
+        await LogWarningAndSendMessage("Version {0} is already installed, the installation is skipped", archiveVersion,
+            cancellationToken);
         return archiveVersion;
     }
 

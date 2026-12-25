@@ -4,15 +4,15 @@ namespace ToolsManagement.Installer.Errors;
 
 public static class MaintenancePageErrors
 {
-    public static Error WrongSiteDomain(string? siteDomain)
-    {
-        return Error.Problem(nameof(WrongSiteDomain), $"Site domain {siteDomain} is not a valid domain name");
-    }
-
     public static readonly Error PageIsEmpty = Error.Problem(nameof(PageIsEmpty), "Maintenance page is empty");
 
     public static readonly Error OnlyLinuxIsSupported = Error.Problem(nameof(OnlyLinuxIsSupported),
         "Maintenance page can be switched only on a Linux server with nginx");
+
+    public static Error WrongSiteDomain(string? siteDomain)
+    {
+        return Error.Problem(nameof(WrongSiteDomain), $"Site domain {siteDomain} is not a valid domain name");
+    }
 
     public static Error NginxConfigNotFound(string configFileName)
     {

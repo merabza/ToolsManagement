@@ -95,10 +95,9 @@ public sealed class CreateBaseBackupParametersFactory : MessageLogger
         //DbWebAgentName
         //პარამეტრების მიხედვით ბაზის სარეზერვო ასლის დამზადება და მოქაჩვა
         //წყაროს სერვერის აგენტის შექმნა
-        Result<IDatabaseManager> createDatabaseManagerResult =
-            await DatabaseManagersFactory.CreateDatabaseManager(_appName, _logger, UseConsole, dbConnectionName,
-                databaseServerConnections, apiClients, httpClientFactory, _messagesDataManager, _userName,
-                cancellationToken);
+        Result<IDatabaseManager> createDatabaseManagerResult = await DatabaseManagersFactory.CreateDatabaseManager(
+            _appName, _logger, UseConsole, dbConnectionName, databaseServerConnections, apiClients, httpClientFactory,
+            _messagesDataManager, _userName, cancellationToken);
 
         if (createDatabaseManagerResult.IsFailure)
         {

@@ -30,8 +30,7 @@ public sealed partial class MaintenancePageSwitcher : MessageLogger
 
     public MaintenancePageSwitcher(ILogger logger, bool useConsole, IMessagesDataManager? messagesDataManager,
         string? userName) : this(logger, useConsole, messagesDataManager, userName, NginxSitesFolder,
-        MaintenancePagesFolder,
-        (program, arguments) => StShared.RunProcess(useConsole, logger, program, arguments))
+        MaintenancePagesFolder, (program, arguments) => StShared.RunProcess(useConsole, logger, program, arguments))
     {
     }
 

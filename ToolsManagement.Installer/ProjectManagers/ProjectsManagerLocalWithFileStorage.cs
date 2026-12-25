@@ -101,9 +101,10 @@ public sealed class ProjectsManagerLocalWithFileStorage : IIProjectsManagerWithF
         }
 
         ApplicationUpdater applicationUpdater = applicationUpdaterCreateResult.Value;
-        Result<ProgramInstallResult> updateServiceWithParametersResult = await applicationUpdater.UpdateServiceWithParameters(
-            projectName, environmentName, serviceUserName, appSettingsFileName, serviceDescriptionSignature,
-            projectDescription, portsToOpen, spaEnvMode, forceInstall, cancellationToken);
+        Result<ProgramInstallResult> updateServiceWithParametersResult =
+            await applicationUpdater.UpdateServiceWithParameters(projectName, environmentName, serviceUserName,
+                appSettingsFileName, serviceDescriptionSignature, projectDescription, portsToOpen, spaEnvMode,
+                forceInstall, cancellationToken);
         return updateServiceWithParametersResult;
     }
 

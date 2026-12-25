@@ -71,8 +71,8 @@ public sealed class WindowsServiceInstaller : InstallerBase
                 return;
             }
 
-            await LogInfoAndSendMessage("Waiting for {0} process(es) of {1} to exit...", processes.Count,
-                projectName, cancellationToken);
+            await LogInfoAndSendMessage("Waiting for {0} process(es) of {1} to exit...", processes.Count, projectName,
+                cancellationToken);
 
             List<int> notExited =
                 await InstalledFolderProcesses.WaitForExit(processes, ProcessExitTimeout, cancellationToken);
@@ -83,8 +83,8 @@ public sealed class WindowsServiceInstaller : InstallerBase
             }
 
             //წაშლა მაინც ვცადოთ: შეიძლება ეს პროცესი სხვა გარემოსი იყოს, რომლის გზის წაკითხვა ვერ მოხერხდა
-            await LogWarningAndSendMessage("Processes {0} of {1} did not exit in time",
-                string.Join(", ", notExited), projectName, cancellationToken);
+            await LogWarningAndSendMessage("Processes {0} of {1} did not exit in time", string.Join(", ", notExited),
+                projectName, cancellationToken);
         }
         finally
         {
@@ -124,8 +124,7 @@ public sealed class WindowsServiceInstaller : InstallerBase
 
         await LogInfoAndSendMessage("Enabling the {0} service...", serviceEnvName, cancellationToken);
 
-        return await InvokePowerShellAndCheckErrors("Set-Service",
-        [
+        return await InvokePowerShellAndCheckErrors("Set-Service", [
             new KeyValuePair<string, string>("Name", serviceEnvName),
             new KeyValuePair<string, string>("StartupType", "Automatic")
         ], nameof(EnableService), nameof(InstallerErrors.ServiceCanNotBeEnabled), cancellationToken);
@@ -147,8 +146,9 @@ public sealed class WindowsServiceInstaller : InstallerBase
                 InstallerErrors.ServiceActionRequiresAdminRights(serviceEnvName, "removed"), cancellationToken);
         }
 
-        return await InvokePowerShellAndCheckErrors("Remove-Service", [new KeyValuePair<string, string>("Name",
-            serviceEnvName)], nameof(RemoveService), nameof(InstallerErrors.ServiceCanNotBeRemoved), cancellationToken);
+        return await InvokePowerShellAndCheckErrors("Remove-Service",
+            [new KeyValuePair<string, string>("Name", serviceEnvName)], nameof(RemoveService),
+            nameof(InstallerErrors.ServiceCanNotBeRemoved), cancellationToken);
     }
 
     protected override async ValueTask<Result> StopService(string serviceEnvName,
@@ -330,8 +330,7 @@ public sealed class WindowsServiceInstaller : InstallerBase
         }
 
         string exeFilePath = Path.Combine(installFolderPath, $"{projectName}.exe");
-        Result invokeResult = await InvokePowerShellAndCheckErrors("New-Service",
-        [
+        Result invokeResult = await InvokePowerShellAndCheckErrors("New-Service", [
             new KeyValuePair<string, string>("Name", serviceEnvName),
             new KeyValuePair<string, string>("Description",
                 $"{serviceEnvName} service {_serviceDescriptionSignature ?? string.Empty} {_projectDescription ?? string.Empty}"),

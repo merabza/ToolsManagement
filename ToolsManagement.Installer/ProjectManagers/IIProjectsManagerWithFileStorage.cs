@@ -12,15 +12,16 @@ public interface IIProjectsManagerWithFileStorage // : IDisposable
         string parametersFileDateMask, string parametersFileExtension, CancellationToken cancellationToken = default);
 
     //AlreadyInstalled: აუცილებელი დაინსტალირების გარეშე არქივის ვერსია უკვე დაინსტალირებული იყო და ინსტალაცია არ მოხდა
-    ValueTask<Result<ProgramInstallResult>> InstallProgram(string projectName, string environmentName, string programArchiveDateMask,
-        string programArchiveExtension, string parametersFileDateMask, string parametersFileExtension,
-        string? spaEnvMode, bool forceInstall, CancellationToken cancellationToken = default);
-
-    ValueTask<Result<ProgramInstallResult>> InstallService(string projectName, string environmentName, string serviceUserName,
-        string appSettingsFileName, string programArchiveDateMask, string programArchiveExtension,
-        string parametersFileDateMask, string parametersFileExtension, string? serviceDescriptionSignature,
-        string? projectDescription, IReadOnlyCollection<int> portsToOpen, string? spaEnvMode, bool forceInstall,
+    ValueTask<Result<ProgramInstallResult>> InstallProgram(string projectName, string environmentName,
+        string programArchiveDateMask, string programArchiveExtension, string parametersFileDateMask,
+        string parametersFileExtension, string? spaEnvMode, bool forceInstall,
         CancellationToken cancellationToken = default);
+
+    ValueTask<Result<ProgramInstallResult>> InstallService(string projectName, string environmentName,
+        string serviceUserName, string appSettingsFileName, string programArchiveDateMask,
+        string programArchiveExtension, string parametersFileDateMask, string parametersFileExtension,
+        string? serviceDescriptionSignature, string? projectDescription, IReadOnlyCollection<int> portsToOpen,
+        string? spaEnvMode, bool forceInstall, CancellationToken cancellationToken = default);
 
     //Update Html: გაცვლის ფაილსაცავიდან html არქივის ჩამოტვირთვა და htmlDeployFolder-ში სრული სარკით გაშლა
     ValueTask<Result> UpdateHtml(string projectName, string environmentName, string htmlDeployFolder,

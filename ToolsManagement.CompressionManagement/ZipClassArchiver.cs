@@ -250,8 +250,8 @@ public sealed class ZipClassArchiver : Archiver
                     UseConsole, _logger);
                 return false;
             case EEntryKind.Other:
-                StShared.WriteErrorLine($"{Printable(fullSource)} is neither a folder nor a regular file",
-                    UseConsole, _logger);
+                StShared.WriteErrorLine($"{Printable(fullSource)} is neither a folder nor a regular file", UseConsole,
+                    _logger);
                 return false;
             default:
                 return CannotOpen(fullSource, error);
@@ -403,9 +403,8 @@ public sealed class ZipClassArchiver : Archiver
             .. Directory.EnumerateFileSystemEntries(folderPath).Select(Path.GetFileName).OfType<string>()
                 .Order(StringComparer.Ordinal)
         ];
-        return names.All(name =>
-            ArchiveFolderEntry(startPath, folder, name, Path.Join(folderPath, name), archive, excludes,
-                processManager));
+        return names.All(name => ArchiveFolderEntry(startPath, folder, name, Path.Join(folderPath, name), archive,
+            excludes, processManager));
     }
 
     [SupportedOSPlatform("linux")]
