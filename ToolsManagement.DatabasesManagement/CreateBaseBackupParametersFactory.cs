@@ -20,12 +20,16 @@ public sealed class CreateBaseBackupParametersFactory : MessageLogger
 {
     private readonly string _appName;
     private readonly ILogger _logger;
+    private readonly IMessagesDataManager? _messagesDataManager;
+    private readonly string? _userName;
 
     public CreateBaseBackupParametersFactory(string appName, ILogger logger, IMessagesDataManager? messagesDataManager,
         string? userName, bool useConsole) : base(logger, messagesDataManager, userName, useConsole)
     {
         _appName = appName;
         _logger = logger;
+        _messagesDataManager = messagesDataManager;
+        _userName = userName;
     }
 
     public async Task<Result<BaseBackupParameters>> CreateBaseBackupParameters(IHttpClientFactory httpClientFactory,
@@ -93,7 +97,8 @@ public sealed class CreateBaseBackupParametersFactory : MessageLogger
         //წყაროს სერვერის აგენტის შექმნა
         Result<IDatabaseManager> createDatabaseManagerResult =
             await DatabaseManagersFactory.CreateDatabaseManager(_appName, _logger, UseConsole, dbConnectionName,
-                databaseServerConnections, apiClients, httpClientFactory, null, null, cancellationToken);
+                databaseServerConnections, apiClients, httpClientFactory, _messagesDataManager, _userName,
+                cancellationToken);
 
         if (createDatabaseManagerResult.IsFailure)
         {

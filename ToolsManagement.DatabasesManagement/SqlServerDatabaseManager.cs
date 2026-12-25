@@ -290,7 +290,16 @@ public sealed class SqlServerDatabaseManager : IDatabaseManager
             dirSeparator = "/";
         }
 
-        string? backupFolder = _databaseServerConnectionDataDomain.DatabaseFoldersSets[dbServerFoldersSetName].Backup;
+        Result<DatabaseFoldersSet> getDatabaseFoldersSetResult =
+            await GetDatabaseFoldersSet(dbServerFoldersSetName, cancellationToken);
+
+        if (getDatabaseFoldersSetResult.IsFailure)
+        {
+            return getDatabaseFoldersSetResult.Error;
+        }
+
+        DatabaseFoldersSet databaseFoldersSet = getDatabaseFoldersSetResult.Value;
+        string? backupFolder = databaseFoldersSet.Backup;
 
         if (string.IsNullOrWhiteSpace(backupFolder))
         {
@@ -318,7 +327,7 @@ public sealed class SqlServerDatabaseManager : IDatabaseManager
         List<RestoreFileModel> files = getRestoreFilesResult.Value;
 
         string? dataFolder = //_databaseBackupParameters.destinationDbServerSideDataFolderPath ??
-            _databaseServerConnectionDataDomain.DatabaseFoldersSets[dbServerFoldersSetName].Data;
+            databaseFoldersSet.Data;
 
         if (string.IsNullOrWhiteSpace(dataFolder))
         {
@@ -326,7 +335,7 @@ public sealed class SqlServerDatabaseManager : IDatabaseManager
         }
 
         string? dataLogFolder = //_databaseBackupParameters.destinationDbServerSideLogFolderPath ??
-            _databaseServerConnectionDataDomain.DatabaseFoldersSets[dbServerFoldersSetName].DataLog;
+            databaseFoldersSet.DataLog;
 
         if (string.IsNullOrWhiteSpace(dataLogFolder))
         {
@@ -393,7 +402,15 @@ public sealed class SqlServerDatabaseManager : IDatabaseManager
                                 DateTime.Now.ToString(databaseBackupParameters.DateMask, CultureInfo.InvariantCulture) +
                                 backupFileNameSuffix;
 
-        string? backupFolder = _databaseServerConnectionDataDomain.DatabaseFoldersSets[dbServerFoldersSetName].Backup;
+        Result<DatabaseFoldersSet> getDatabaseFoldersSetResult =
+            await GetDatabaseFoldersSet(dbServerFoldersSetName, cancellationToken);
+
+        if (getDatabaseFoldersSetResult.IsFailure)
+        {
+            return getDatabaseFoldersSetResult.Error;
+        }
+
+        string? backupFolder = getDatabaseFoldersSetResult.Value.Backup;
 
         if (string.IsNullOrWhiteSpace(backupFolder))
         {
@@ -439,6 +456,30 @@ public sealed class SqlServerDatabaseManager : IDatabaseManager
     //{
     //    throw new NotImplementedException();
     //}
+
+    //ფოლდერების ნაკრების პოვნა სახელის მიხედვით. თუ ასეთი ნაკრები არ არის, ბრუნდება შეცდომა და არა გამონაკლისი
+    private async ValueTask<Result<DatabaseFoldersSet>> GetDatabaseFoldersSet(string dbServerFoldersSetName,
+        CancellationToken cancellationToken = default)
+    {
+        Dictionary<string, DatabaseFoldersSet> databaseFoldersSets =
+            _databaseServerConnectionDataDomain.DatabaseFoldersSets;
+
+        if (databaseFoldersSets.TryGetValue(dbServerFoldersSetName, out DatabaseFoldersSet? databaseFoldersSet))
+        {
+            return databaseFoldersSet;
+        }
+
+        Error error =
+            SqlServerDatabaseManagerErrors.DatabaseFoldersSetNotFound(dbServerFoldersSetName, databaseFoldersSets.Keys);
+
+        if (_messagesDataManager is not null)
+        {
+            await _messagesDataManager.SendMessage(_userName, error.Description, cancellationToken);
+        }
+
+        _logger.LogError("{Description}", error.Description);
+        return error;
+    }
 
     private async ValueTask<Result<DbClient>> GetDatabaseClient(EDatabaseProvider dataProvider,
         string? databaseName = null, CancellationToken cancellationToken = default)

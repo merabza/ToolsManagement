@@ -669,6 +669,26 @@ public sealed class SqlServerDatabaseManagerTests
         Assert.Equal(ClientError, result.Error);
     }
 
+    [Fact]
+    public async Task RestoreDatabaseFromBackup_WhenFoldersSetDoesNotExist_ReturnsErrorAndNotifiesUser()
+    {
+        // Arrange
+        const string message = "Database folders set Raid not found. Available sets: HDD";
+        SetupHostPlatform(Windows);
+
+        // Act
+        Result result = await CreateSut().RestoreDatabaseFromBackup(CreateBackupFileParameters(), DatabaseName, "Raid",
+            EDatabaseRecoveryModel.Full, null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(SqlServerDatabaseManagerErrors.DatabaseFoldersSetNotFound("Raid", [FoldersSetName]),
+            result.Error);
+        _messagesDataManager.Verify(m => m.SendMessage(UserName, message, It.IsAny<CancellationToken>()),
+            Times.Once);
+        VerifyErrorLogged(message);
+        VerifyRestoreDatabaseNeverCalled();
+    }
+
     // ---------- CreateBackup ----------
 
     [Fact]
@@ -820,6 +840,43 @@ public sealed class SqlServerDatabaseManagerTests
 
         // Assert
         Assert.Equal(SqlServerDatabaseManagerErrors.CannotCreateDbClient(null), result.Error);
+    }
+
+    [Fact]
+    public async Task CreateBackup_WhenFoldersSetDoesNotExist_ReturnsErrorAndNotifiesUser()
+    {
+        // Arrange
+        const string message = "Database folders set Raid not found. Available sets: HDD";
+        SetupHostPlatform(Windows);
+
+        // Act
+        Result<BackupFileParameters> result = await CreateSut().CreateBackup(
+            CreateBackupParameters(EBackupType.Full, true, true), DatabaseName, "Raid", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(SqlServerDatabaseManagerErrors.DatabaseFoldersSetNotFound("Raid", [FoldersSetName]),
+            result.Error);
+        _messagesDataManager.Verify(m => m.SendMessage(UserName, message, It.IsAny<CancellationToken>()),
+            Times.Once);
+        VerifyErrorLogged(message);
+        VerifyBackupDatabaseNeverCalled();
+    }
+
+    [Fact]
+    public async Task CreateBackup_WhenFoldersSetDoesNotExistWithoutMessagesManager_ReturnsErrorAndLogs()
+    {
+        // Arrange
+        SetupHostPlatform(Windows);
+        SqlServerDatabaseManager sut = CreateSut(_dbClient.Object, null, CreateFoldersSets(WindowsBackupFolder));
+
+        // Act
+        Result<BackupFileParameters> result = await sut.CreateBackup(
+            CreateBackupParameters(EBackupType.Full, true, true), DatabaseName, "Raid", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(SqlServerDatabaseManagerErrors.DatabaseFoldersSetNotFound("Raid", [FoldersSetName]),
+            result.Error);
+        VerifyErrorLogged("Database folders set Raid not found. Available sets: HDD");
     }
 
     // ---------- Helpers ----------
